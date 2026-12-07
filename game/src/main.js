@@ -281,6 +281,23 @@ function findPhotoFinish() {
   return best;
 }
 
+// findTeamFinish — hunted for the seventh polish round and refused on
+// measured evidence, the way the denser crowd was refused before it.
+// The quarry was a different photo-finish for frames three and four:
+// Gold's decider struck at 80'–85' (LIGHT LEFT still between five and
+// eleven minutes), the match won by the one goal from level, Voss
+// beaten by it or denying elsewhere — and, the condition that killed
+// it, a team-mate within twelve units of the scorer during the
+// celebration: a team goal, not a solo one. Four hundred seeded
+// matches were scanned. Two passed every condition but that one
+// (s=226: decider 81', nearest mate 31.0 units away; s=349: decider
+// 80', Voss denied two, nearest mate 25.8), and across all seven late
+// Gold deciders the scan found, the closest any mate ever stood to
+// his scorer was 16.9 units. In this game a scorer celebrates alone —
+// his mates hold the shape he scored from — so no capture step can
+// stage what the match itself never does. The Mercer pair stays,
+// exactly as staged, and this note is the hunt's whole catch.
+
 function huntPhotoFinish() {
   const found = findPhotoFinish();
   return found ? found.match : null;
