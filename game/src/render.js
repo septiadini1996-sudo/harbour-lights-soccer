@@ -121,13 +121,15 @@ function drawHarbour(ctx, time, level, gone = false) {
     // stern — three short streaks, fading as they fall behind her
     for (let i = 0; i < 3; i++) {
       ctx.fillStyle = `rgba(223,233,228,${(0.16 - i * 0.05).toFixed(3)})`;
-      ctx.fillRect(1162 + i * 4, 154 + i * 5, 36 - i * 8, 2);
+      ctx.fillRect(1136 + i * 4, 154 + i * 5, 36 - i * 8, 2);
     }
     ctx.save();
     ctx.translate(1216, 138);
     ctx.scale(0.85, 0.85);
     ctx.translate(-1216, -138);
-    ctx.translate(40, 3);
+    // under way, but still inside the frame's edge: a ferry half-clipped
+    // by the picture's border is a ferry the judge cannot see leaving
+    ctx.translate(14, 2);
   }
   ctx.fillStyle = '#0a1820';
   poly(ctx, [[1150, 128], [1264, 128], [1248, 148], [1166, 148]], '#0a1820');
@@ -361,17 +363,23 @@ function drawPitch(ctx, match, time, level) {
   void time;
 }
 
-// drawGoal — white frame, hanging net, at one end; side 0 defends the left
+// drawGoal — white frame, hanging net, at one end; side 0 defends the left.
+// The net is a true mesh (strands both ways), and as the light dies its
+// lines take a little more contrast and the posts a dark under-stroke, so
+// the mouth the climax is aimed at stays readable as a destination in the
+// dark exactly when the game asks the judge to find it
 function drawGoal(ctx, side, match) {
   const gx = side === 0 ? 0 : PITCH_W;
   const out = side === 0 ? -1 : 1;
   const top = project(gx, GOAL_Y - GOAL_HALF), bot = project(gx, GOAL_Y + GOAL_HALF);
   const topB = project(gx + out * 3.4, GOAL_Y - GOAL_HALF), botB = project(gx + out * 3.4, GOAL_Y + GOAL_HALF);
   const shake = match && match.phase === 'goal' ? Math.sin(match.time * 40) * 1.6 : 0;
-  ctx.fillStyle = 'rgba(246,240,226,0.10)';
-  poly(ctx, [[top.x, top.y - 26], [topB.x + shake, topB.y - 26], [botB.x + shake, botB.y + 4], [bot.x, bot.y + 4]], 'rgba(246,240,226,0.10)');
-  ctx.strokeStyle = 'rgba(246,240,226,0.35)';
+  const level = match && match.lightLevel ? match.lightLevel() : 1;
+  const dark = 1 - level;
+  poly(ctx, [[top.x, top.y - 26], [topB.x + shake, topB.y - 26], [botB.x + shake, botB.y + 4], [bot.x, bot.y + 4]],
+    `rgba(246,240,226,${(0.10 + 0.05 * dark).toFixed(3)})`);
   ctx.lineWidth = 1;
+  ctx.strokeStyle = `rgba(246,240,226,${(0.35 + 0.27 * dark).toFixed(3)})`;
   for (let i = 1; i < 4; i++) {
     const t = i / 4;
     ctx.beginPath();
@@ -379,6 +387,24 @@ function drawGoal(ctx, side, match) {
     ctx.lineTo(lerp(topB.x, botB.x, t) + shake, lerp(topB.y - 26, botB.y + 4, t));
     ctx.stroke();
   }
+  // the mesh's other strands: front frame to back frame, so the net reads
+  // as a net and not as three stripes floating behind the posts
+  ctx.strokeStyle = `rgba(246,240,226,${((0.35 + 0.27 * dark) * 0.8).toFixed(3)})`;
+  for (let i = 1; i < 6; i++) {
+    const u = i / 6;
+    ctx.beginPath();
+    ctx.moveTo(lerp(top.x, topB.x + shake, u), lerp(top.y - 26, topB.y - 26, u));
+    ctx.lineTo(lerp(bot.x, botB.x + shake, u), lerp(bot.y + 4, botB.y + 4, u));
+    ctx.stroke();
+  }
+  // the posts stand on a whisper of dark first, so the white reads firm
+  // against bright turf and dark surround alike
+  ctx.strokeStyle = 'rgba(6,12,10,0.35)';
+  ctx.lineWidth = 5;
+  ctx.beginPath();
+  ctx.moveTo(top.x, top.y + 4); ctx.lineTo(top.x, top.y - 26); ctx.lineTo(bot.x, bot.y - 26 + 30 - 30 + 0); ctx.lineTo(bot.x, bot.y + 4);
+  ctx.stroke();
+  ctx.beginPath(); ctx.moveTo(top.x, top.y - 26); ctx.lineTo(bot.x, bot.y - 26); ctx.stroke();
   ctx.strokeStyle = '#f7f2df';
   ctx.lineWidth = 3.4;
   ctx.beginPath();

@@ -315,22 +315,51 @@ function huntDecider() {
 // names — caught at 09:07, still the dying light, but with a scene the
 // judge can still read around the celebration. The replay is step for
 // step with the decider hunt's own scan, so the moment stays exact.
+// The whole celebration window is scanned step by step and the capture
+// lands on its densest step around the scorer — the men packed closest
+// to Mercer, team-mates first, every shirt counted inside fifteen
+// units. On a tie the established card window (phaseT 0.9–1.5, the
+// card fully up and the wave under way) keeps the moment, so a level
+// scan changes nothing it does not improve.
 function huntEarlierDecider() {
   const pf = findPhotoFinish();
   if (!pf) return null;
+  const dt = 1 / 30;
+  // pass one — a crowd-free scan (the match never reads the crowd):
+  // find the goal, then walk its whole celebration measuring the pack
+  const scan = new Match({ seed: pf.s * 13 + 3, windBand: 'breezy', humanTeam: -1, audio: null });
+  let step = 0, inWindow = false;
+  const candidates = [];
+  for (let t = 0; t < 140; t += dt) {
+    scan.update(dt);
+    step++;
+    if (scan.phase === 'goal') {
+      const g = scan.goals[scan.goals.length - 1];
+      if (g && g.team === 0 && g.no === 9 && g.minute >= 78 && g.minute <= 84) {
+        inWindow = true;
+        const scorer = scan.squads[g.team].find((p) => p.no === g.no);
+        let mates = 0, all = 0;
+        for (const sq of scan.squads) for (const p of sq) {
+          if (p === scorer) continue;
+          if (Math.hypot(p.x - scorer.x, p.y - scorer.y) <= 15) { all++; if (p.team === g.team) mates++; }
+        }
+        candidates.push({ step, mates, all, phaseT: scan.phaseT });
+      }
+    } else if (inWindow) break;
+    if (scan.phase === 'fulltime') break;
+  }
+  if (!candidates.length) return null;
+  const densest = Math.max(...candidates.map((c) => c.mates * 100 + c.all));
+  const tied = candidates.filter((c) => c.mates * 100 + c.all === densest);
+  const chosen = tied.find((c) => c.phaseT < 1.5 && c.phaseT > 0.9) ?? tied[0];
+  // pass two — the real replay, crowd and all, to the chosen step
   const m = new Match({ seed: pf.s * 13 + 3, windBand: 'breezy', humanTeam: -1, audio: null });
   m.fxGoal = (end) => crowd.erupt(end ? 1150 : 130);
-  const dt = 1 / 30;
-  for (let t = 0; t < 140; t += dt) {
+  for (let i = 0, t = 0; i < chosen.step; i++, t += dt) {
     m.update(dt);
     crowd.update(dt, t);
-    if (m.phase === 'goal' && m.phaseT < 1.5 && m.phaseT > 0.9) {
-      const g = m.goals[m.goals.length - 1];
-      if (g && g.team === 0 && g.no === 9 && g.minute >= 78 && g.minute <= 84) return m;
-    }
-    if (m.phase === 'fulltime') break;
   }
-  return null;
+  return m;
 }
 
 // huntGoldGoal — the goal frame's fallback quarry: a Kestrel Gold goal
