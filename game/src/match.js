@@ -74,6 +74,16 @@ export class Match {
     return { frac: left / 90, text: `${String(mm).padStart(2, '0')}:${String(ss).padStart(2, '0')}` };
   }
 
+  // lightLevel — the floodlights' strength, from the same clock: full
+  // through the first half, then a long smooth fall to a quarter as the
+  // ferry's light runs out, so the last minutes are played in dying light
+  lightLevel() {
+    const frac = this.lightLeft().frac;
+    if (frac >= 0.5) return 1;
+    const t = (0.5 - frac) / 0.5;   // 0 at half time, 1 at the last whistle
+    return 0.25 + 0.75 * Math.pow(1 - t, 1.6);
+  }
+
   halfClockText() {
     const m = Math.floor(this.clockSec);
     const s = Math.floor((this.clockSec - m) * 60);

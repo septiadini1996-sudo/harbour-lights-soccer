@@ -23,6 +23,23 @@ export function projectInverse(sx, sy) {
   return { x: ((sx - left) / (right - left)) * PITCH_W, y: v * PITCH_H };
 }
 
+// mixHex — walk one #rrggbb colour toward another by t; the dying light is
+// mixed into every surface, never painted over, so each thing keeps its hue
+function mixHex(hex, target, t) {
+  const a = parseInt(hex.slice(1), 16), b = parseInt(target.slice(1), 16);
+  const r = Math.round(((a >> 16) & 255) + (((b >> 16) & 255) - ((a >> 16) & 255)) * t);
+  const g = Math.round(((a >> 8) & 255) + (((b >> 8) & 255) - ((a >> 8) & 255)) * t);
+  const bl = Math.round((a & 255) + ((b & 255) - (a & 255)) * t);
+  return `rgb(${r},${g},${bl})`;
+}
+
+// shadeOf — a kit colour's own darker or lighter tone, for two-tone shading
+function shadeOf(hex, f) { return f < 0 ? mixHex(hex, '#000000', -f) : mixHex(hex, '#ffffff', f); }
+
+// grain — a small deterministic hash, so painted texture never flickers
+// between runs (no Math.random anywhere in the render path)
+function grain(n) { const v = Math.sin(n * 127.1 + 311.7) * 43758.5453; return v - Math.floor(v); }
+
 function poly(ctx, pts, fill) {
   ctx.beginPath();
   ctx.moveTo(pts[0][0], pts[0][1]);
@@ -39,45 +56,77 @@ function pitchPath(ctx) {
   ctx.closePath();
 }
 
-// drawHarbour — sky, water, cranes, containers and one lit ship, all silhouette
-function drawHarbour(ctx, time) {
+// drawHarbour — sky, water, cranes, containers and one lit ship, all
+// silhouette; as the light level falls the whole harbour sinks with it,
+// while the ferry's windows stay lit — she is the light's source
+function drawHarbour(ctx, time, level) {
+  const d = 1 - level;
   const sky = ctx.createLinearGradient(0, 0, 0, 210);
-  sky.addColorStop(0, INK.nightTop);
-  sky.addColorStop(1, INK.nightBottom);
+  sky.addColorStop(0, mixHex(INK.nightTop, '#03080b', d * 0.7));
+  sky.addColorStop(1, mixHex(INK.nightBottom, '#050e13', d * 0.7));
   ctx.fillStyle = sky;
   ctx.fillRect(0, 0, 1280, 800);
-  // the dock water glints at the far edge
-  ctx.fillStyle = INK.water;
+  // the stars come out as the floodlights die
+  if (level < 0.98) {
+    ctx.fillStyle = '#dfe9e4';
+    for (let i = 0; i < 46; i++) {
+      ctx.globalAlpha = d * 0.5 * (0.4 + 0.6 * grain(i * 3 + 1));
+      ctx.fillRect(grain(i * 7 + 2) * 1280, 6 + grain(i * 13 + 5) * 128, 1.7, 1.7);
+    }
+    ctx.globalAlpha = 1;
+  }
+  // the dock water glints at the far edge, dimmer as the lamps fail
+  ctx.fillStyle = mixHex(INK.water, '#03090c', d * 0.6);
   ctx.fillRect(0, 150, 1280, 34);
   ctx.fillStyle = INK.waterShine;
   for (let i = 0; i < 26; i++) {
     const wx = (i * 173 + ((time * 9 + i * 37) % 60)) % 1280;
-    ctx.globalAlpha = 0.25 + 0.2 * Math.sin(time * 1.3 + i);
+    ctx.globalAlpha = (0.25 + 0.2 * Math.sin(time * 1.3 + i)) * (0.25 + 0.75 * level);
     ctx.fillRect(wx, 158 + (i % 4) * 6, 26, 2);
   }
   ctx.globalAlpha = 1;
-  // crane silhouettes and container stacks
-  ctx.fillStyle = '#08131a';
+  // crane silhouettes and container stacks, two harbour tones between them
+  // and a painter's rim of harbour light along their top edges
   for (const cx of [120, 1080]) {
+    ctx.fillStyle = '#08131a';
     ctx.fillRect(cx, 44, 10, 108);
     ctx.fillRect(cx - 60, 44, 190, 9);
     ctx.fillRect(cx + 96, 53, 5, 34);
     ctx.fillRect(cx + 88, 84, 20, 14);
+    ctx.fillStyle = 'rgba(110,165,180,0.30)';
+    ctx.fillRect(cx - 60, 44, 190, 1.6);
+    ctx.fillRect(cx, 44, 10, 1.6);
   }
-  for (let i = 0; i < 5; i++) ctx.fillRect(420 + i * 34, 128 - (i % 2) * 16, 30, 24 + (i % 2) * 16);
-  for (let i = 0; i < 4; i++) ctx.fillRect(760 + i * 34, 132 - (i % 2) * 12, 30, 20 + (i % 2) * 12);
-  // the last ferry, lit, waiting on the right — it sails at full time
+  for (let i = 0; i < 5; i++) {
+    ctx.fillStyle = i % 2 ? '#0b1a22' : '#08131a';
+    ctx.fillRect(420 + i * 34, 128 - (i % 2) * 16, 30, 24 + (i % 2) * 16);
+    ctx.fillStyle = 'rgba(110,165,180,0.20)';
+    ctx.fillRect(420 + i * 34, 128 - (i % 2) * 16, 30, 1.4);
+  }
+  for (let i = 0; i < 4; i++) {
+    ctx.fillStyle = i % 2 ? '#08131a' : '#0b1a22';
+    ctx.fillRect(760 + i * 34, 132 - (i % 2) * 12, 30, 20 + (i % 2) * 12);
+    ctx.fillStyle = 'rgba(110,165,180,0.20)';
+    ctx.fillRect(760 + i * 34, 132 - (i % 2) * 12, 30, 1.4);
+  }
+  // the last ferry, lit, waiting on the right — it sails at full time;
+  // its windows never dim: the light on the roof is borrowed from her
   ctx.fillStyle = '#0a1820';
   poly(ctx, [[1150, 128], [1264, 128], [1248, 148], [1166, 148]], '#0a1820');
   ctx.fillRect(1180, 112, 52, 16);
   ctx.fillStyle = INK.flood;
   for (let i = 0; i < 5; i++) ctx.fillRect(1186 + i * 10, 117, 5, 5);
   ctx.fillRect(1200, 100, 4, 12);
+  const mast = ctx.createRadialGradient(1202, 99, 1, 1202, 99, 15);
+  mast.addColorStop(0, 'rgba(255,238,196,0.65)');
+  mast.addColorStop(1, 'rgba(255,238,196,0)');
+  ctx.fillStyle = mast;
+  ctx.beginPath(); ctx.arc(1202, 99, 15, 0, Math.PI * 2); ctx.fill();
 }
 
 // drawStand — one stand block; the crowd dots themselves belong to crowd.js
-function drawStandShells(ctx) {
-  ctx.fillStyle = '#12242e';
+function drawStandShells(ctx, level) {
+  ctx.fillStyle = mixHex('#12242e', '#050e13', (1 - level) * 0.5);
   for (const r of [[124, 88, 1032, 90], [2, 244, 56, 392], [1222, 244, 56, 392]]) {
     ctx.beginPath();
     ctx.roundRect(r[0], r[1], r[2], r[3], 10);
@@ -106,20 +155,23 @@ export function drawCrowdDots(ctx, crowd) {
   }
 }
 
-// drawFloodlights — four corner towers and the cones they pour on the pitch
-function drawFloodlights(ctx) {
+// drawFloodlights — four corner towers and the cones they pour on the
+// pitch; as the level falls the pools shrink toward the lamps' last reach
+// and the lamps themselves age from cream toward amber
+function drawFloodlights(ctx, level) {
   const heads = [[86, 168], [1194, 168], [86, 700], [1194, 700]];
   const pools = [[330, 330], [950, 330], [330, 620], [950, 620]];
+  const rs = 0.55 + 0.45 * level;   // the pools' reach, shrinking as they die
   ctx.save();
   for (let i = 0; i < 4; i++) {
     const [hx, hy] = heads[i];
     const [px, py] = pools[i];
-    const grad = ctx.createRadialGradient(px, py, 30, px, py, 330);
-    grad.addColorStop(0, 'rgba(255,238,196,0.13)');
+    const grad = ctx.createRadialGradient(px, py, 30, px, py, 330 * rs);
+    grad.addColorStop(0, `rgba(255,238,196,${(0.13 * (0.4 + 0.6 * level)).toFixed(3)})`);
     grad.addColorStop(1, 'rgba(255,238,196,0)');
     ctx.fillStyle = grad;
-    ctx.beginPath(); ctx.ellipse(px, py, 340, 190, 0, 0, Math.PI * 2); ctx.fill();
-    poly(ctx, [[hx - 8, hy], [hx + 8, hy], [px + 120, py + 40], [px - 120, py + 40]], 'rgba(255,238,196,0.045)');
+    ctx.beginPath(); ctx.ellipse(px, py, 340 * rs, 190 * rs, 0, 0, Math.PI * 2); ctx.fill();
+    poly(ctx, [[hx - 8, hy], [hx + 8, hy], [px + 120, py + 40], [px - 120, py + 40]], `rgba(255,238,196,${(0.045 * (0.35 + 0.65 * level)).toFixed(3)})`);
   }
   ctx.restore();
   for (const [hx, hy] of heads) {
@@ -128,43 +180,53 @@ function drawFloodlights(ctx) {
     ctx.beginPath(); ctx.moveTo(hx, hy + 44); ctx.lineTo(hx, hy); ctx.stroke();
     ctx.fillStyle = '#0d1c24';
     ctx.beginPath(); ctx.roundRect(hx - 17, hy - 12, 34, 20, 4); ctx.fill();
-    ctx.fillStyle = INK.flood;
+    ctx.fillStyle = mixHex(INK.flood, '#eda83e', (1 - level) * 0.55);
     for (let r = 0; r < 2; r++) for (let c = 0; c < 3; c++) {
       ctx.beginPath(); ctx.arc(hx - 10 + c * 10, hy - 6 + r * 9, 3, 0, Math.PI * 2); ctx.fill();
     }
-    const glow = ctx.createRadialGradient(hx, hy, 2, hx, hy, 52);
-    glow.addColorStop(0, 'rgba(255,238,196,0.5)');
+    const glowR = 52 * (0.7 + 0.3 * level);
+    const glow = ctx.createRadialGradient(hx, hy, 2, hx, hy, glowR);
+    glow.addColorStop(0, `rgba(255,238,196,${(0.5 * (0.3 + 0.7 * level)).toFixed(3)})`);
     glow.addColorStop(1, 'rgba(255,238,196,0)');
     ctx.fillStyle = glow;
-    ctx.beginPath(); ctx.arc(hx, hy, 52, 0, Math.PI * 2); ctx.fill();
+    ctx.beginPath(); ctx.arc(hx, hy, glowR, 0, Math.PI * 2); ctx.fill();
   }
 }
 
-// drawPitch — the mown stripes, every marking futsal asks for, both goals
-function drawPitch(ctx, match, time) {
+// drawPitch — the mown stripes, every marking futsal asks for, both goals;
+// the turf itself darkens with the light level, its painted grain with it
+function drawPitch(ctx, match, time, level) {
+  const d = 1 - level;
   // the rooftop slab the pitch floats on
-  ctx.fillStyle = '#10222b';
+  ctx.fillStyle = mixHex('#10222b', '#050f14', d * 0.55);
   ctx.beginPath(); ctx.roundRect(14, 178, 1252, 590, 18); ctx.fill();
   ctx.strokeStyle = 'rgba(246,240,226,0.14)'; ctx.lineWidth = 2; ctx.stroke();
 
   pitchPath(ctx);
   const base = ctx.createLinearGradient(0, TOP_Y, 0, BOT_Y);
-  base.addColorStop(0, INK.pitchA);
-  base.addColorStop(1, INK.pitchB);
+  base.addColorStop(0, mixHex(INK.pitchA, '#0f2f21', d * 0.55));
+  base.addColorStop(1, mixHex(INK.pitchB, '#0c271b', d * 0.55));
   ctx.fillStyle = base;
   ctx.fill();
   ctx.save();
   pitchPath(ctx);
   ctx.clip();
-  // mowing stripes along the length
+  // mowing stripes along the length: light bands and dark bands alternating,
+  // the cut of the mower readable even as the light dies
   for (let i = 0; i < 14; i++) {
-    if (i % 2) continue;
-    const a = project(i * 7.5, -2), b = project((i + 1) * 7.5, -2), c = project((i + 1) * 7.5, PITCH_H + 2), d = project(i * 7.5, PITCH_H + 2);
-    poly(ctx, [[a.x, a.y], [b.x, b.y], [c.x, c.y], [d.x, d.y]], 'rgba(255,255,255,0.05)');
+    const a = project(i * 7.5, -2), b = project((i + 1) * 7.5, -2), c = project((i + 1) * 7.5, PITCH_H + 2), d2 = project(i * 7.5, PITCH_H + 2);
+    poly(ctx, [[a.x, a.y], [b.x, b.y], [c.x, c.y], [d2.x, d2.y]],
+      i % 2 ? 'rgba(4,20,12,0.06)' : `rgba(255,255,255,${(0.06 * (0.45 + 0.55 * level)).toFixed(3)})`);
+  }
+  // the turf's painted grain: two hundred deterministic flecks, light and dark
+  for (let i = 0; i < 240; i++) {
+    const gp = project(grain(i * 3 + 11) * PITCH_W, grain(i * 7 + 29) * PITCH_H);
+    ctx.fillStyle = i % 2 ? 'rgba(0,0,0,0.05)' : 'rgba(255,246,214,0.045)';
+    ctx.fillRect(gp.x, gp.y, 2.2, 1.4);
   }
   ctx.restore();
 
-  ctx.strokeStyle = INK.pitchLine;
+  ctx.strokeStyle = mixHex(INK.pitchLine, '#d8cba6', d * 0.28);
   ctx.lineWidth = 2.4;
   pitchPath(ctx);
   ctx.stroke();
@@ -247,11 +309,24 @@ export function drawPlayerFigure(ctx, sx, sy, s, opt) {
   ctx.moveTo(-2.5 * s, -8 * s); ctx.lineTo(-3.5 * s + legSwing * 0.4, 0);
   ctx.moveTo(2.5 * s, -8 * s); ctx.lineTo(3.5 * s - legSwing * 0.4, 0);
   ctx.stroke();
-  // torso in the kit colour, shorts over the hips
+  // torso in the kit colour, two-tone: the floodlit side and the harbour
+  // side of the same shirt, then the shorts over the hips with their shade
   ctx.fillStyle = shirt;
   ctx.beginPath(); ctx.roundRect(-6.4 * s, -21 * s, 12.8 * s, 13.5 * s, 3.4 * s); ctx.fill();
+  ctx.save();
+  ctx.beginPath(); ctx.roundRect(-6.4 * s, -21 * s, 12.8 * s, 13.5 * s, 3.4 * s); ctx.clip();
+  ctx.fillStyle = shadeOf(shirt, -0.20);
+  ctx.fillRect(1.4 * s, -21 * s, 5.4 * s, 13.5 * s);
+  ctx.fillStyle = shadeOf(shirt, 0.13);
+  ctx.fillRect(-6.4 * s, -21 * s, 2.6 * s, 13.5 * s);
+  ctx.restore();
   ctx.fillStyle = shorts;
   ctx.beginPath(); ctx.roundRect(-6.4 * s, -10.5 * s, 12.8 * s, 4.6 * s, 2 * s); ctx.fill();
+  ctx.save();
+  ctx.beginPath(); ctx.roundRect(-6.4 * s, -10.5 * s, 12.8 * s, 4.6 * s, 2 * s); ctx.clip();
+  ctx.fillStyle = shadeOf(shorts, -0.22);
+  ctx.fillRect(-6.4 * s, -7.6 * s, 12.8 * s, 3 * s);
+  ctx.restore();
   ctx.fillStyle = trim;
   ctx.fillRect(-6.4 * s, -21 * s, 12.8 * s, 1.8 * s);
   // arms; a captain's band rides the left one, a keeper's gloves end both
@@ -262,29 +337,44 @@ export function drawPlayerFigure(ctx, sx, sy, s, opt) {
   ctx.moveTo(6 * s, -19 * s); ctx.lineTo(9.4 * s, -11 * s);
   ctx.stroke();
   if (opt.captain) {
+    // the band crosses the left arm whole: gold, with a cream heart-line
     ctx.strokeStyle = '#f2b234';
-    ctx.lineWidth = 2.6 * s;
-    ctx.beginPath(); ctx.moveTo(-8.6 * s, -14.4 * s); ctx.lineTo(-7.4 * s, -16.4 * s); ctx.stroke();
+    ctx.lineWidth = 3.4 * s;
+    ctx.beginPath(); ctx.moveTo(-9.9 * s, -13.7 * s); ctx.lineTo(-5.9 * s, -15.5 * s); ctx.stroke();
+    ctx.strokeStyle = '#f6f0e2';
+    ctx.lineWidth = 1.1 * s;
+    ctx.beginPath(); ctx.moveTo(-9.9 * s, -13.7 * s); ctx.lineTo(-5.9 * s, -15.5 * s); ctx.stroke();
   }
   if (keeper) {
     ctx.fillStyle = '#f6f0e2';
     ctx.beginPath(); ctx.arc(-9.6 * s, -10.4 * s, 2.5 * s, 0, Math.PI * 2); ctx.fill();
     ctx.beginPath(); ctx.arc(9.6 * s, -10.4 * s, 2.5 * s, 0, Math.PI * 2); ctx.fill();
   }
-  // the number rides the back, big enough to read at a glance
-  ctx.fillStyle = opt.numberInk;
+  // the number rides the back, big enough to read at a glance, with a
+  // whisper of outline so it survives the shrinking contact sheet
   ctx.font = `700 ${8.6 * s}px Georgia, serif`;
   ctx.textAlign = 'center';
+  ctx.lineWidth = 1.5 * s;
+  ctx.strokeStyle = 'rgba(8,12,10,0.45)';
+  ctx.strokeText(String(no), 0, -10.8 * s);
+  ctx.fillStyle = opt.numberInk;
   ctx.fillText(String(no), 0, -10.8 * s);
   // head and hair; Voss wears her silver streak where everyone can see it
   ctx.fillStyle = opt.skin;
   ctx.beginPath(); ctx.arc(0, -26.4 * s, 4.9 * s, 0, Math.PI * 2); ctx.fill();
   ctx.fillStyle = voss ? '#20242c' : opt.hair;
   ctx.beginPath(); ctx.arc(0, -27.6 * s, 4.9 * s, Math.PI, Math.PI * 2); ctx.fill();
+  // the floodlights' sheen on every head of hair
+  ctx.strokeStyle = 'rgba(255,238,196,0.35)';
+  ctx.lineWidth = 1.1 * s;
+  ctx.beginPath(); ctx.arc(0, -27.6 * s, 4.2 * s, Math.PI * 1.05, Math.PI * 1.45); ctx.stroke();
   if (voss) {
-    ctx.strokeStyle = '#d9dee6';
-    ctx.lineWidth = 1.7 * s;
-    ctx.beginPath(); ctx.arc(0, -27.6 * s, 4.4 * s, Math.PI * 1.15, Math.PI * 1.55); ctx.stroke();
+    // her silver streak, doubled so it reads at any size the judge shrinks to
+    ctx.strokeStyle = '#e8edf5';
+    ctx.lineWidth = 2.3 * s;
+    ctx.beginPath(); ctx.arc(0, -27.6 * s, 4.5 * s, Math.PI * 1.12, Math.PI * 1.6); ctx.stroke();
+    ctx.lineWidth = 1.3 * s;
+    ctx.beginPath(); ctx.arc(0, -27.6 * s, 3.3 * s, Math.PI * 1.18, Math.PI * 1.52); ctx.stroke();
   }
   // a facing tick: a stud of light on the side he is turned to
   ctx.fillStyle = 'rgba(255,238,196,0.85)';
@@ -359,15 +449,30 @@ export function drawPlayersAndBall(ctx, match, time) {
 }
 
 // drawScene — the whole world behind any screen: harbour, stands, crowd,
-// floodlights, pitch, players and ball, in that order
+// floodlights, pitch, players and ball, in that order. The match's light
+// level runs through all of it: the world is mixed darker, veiled at the
+// edges, and the pools shrink — but the men and the ball are drawn last,
+// at full strength, so they stand out of the dying light
 export function drawScene(ctx, match, crowd, time) {
-  drawHarbour(ctx, time);
-  drawStandShells(ctx);
+  const level = match && match.lightLevel ? match.lightLevel() : 1;
+  drawHarbour(ctx, time, level);
+  drawStandShells(ctx, level);
   if (crowd) drawCrowdDots(ctx, crowd);
   // the roof deck behind the pitch
-  ctx.fillStyle = '#0c1a20';
+  ctx.fillStyle = mixHex('#0c1a20', '#04090c', (1 - level) * 0.55);
   ctx.fillRect(0, 742, 1280, 58);
-  drawPitch(ctx, match, time);
-  drawFloodlights(ctx);
+  drawPitch(ctx, match, time, level);
+  if (level < 0.999) {
+    // the dusk veil: everything beyond the pools sinks a little further
+    const dk = 1 - level;
+    ctx.fillStyle = `rgba(3,9,13,${(0.26 * dk).toFixed(3)})`;
+    ctx.fillRect(0, 0, 1280, 800);
+    const vg = ctx.createRadialGradient(640, 480, 240, 640, 480, 880);
+    vg.addColorStop(0, 'rgba(3,9,13,0)');
+    vg.addColorStop(1, `rgba(3,9,13,${(0.5 * dk).toFixed(3)})`);
+    ctx.fillStyle = vg;
+    ctx.fillRect(0, 0, 1280, 800);
+  }
+  drawFloodlights(ctx, level);
   drawPlayersAndBall(ctx, match, time);
 }

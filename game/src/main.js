@@ -9,7 +9,7 @@ import { HarbourWind } from './wind.js';
 import { Ball } from './ball.js';
 import { Player } from './players.js';
 import { TACTICS, WIND_BANDS, clamp } from './config.js';
-import { drawScene } from './render.js';
+import { drawScene, project } from './render.js';
 import {
   UI, drawMenu, drawLineup, drawHowTo, drawMatchHUD, drawTacticCard, drawFulltime, drawTouchControls,
 } from './hud.js';
@@ -156,12 +156,46 @@ function simulate(m, seconds, dt = 1 / 30) {
   return m;
 }
 
+// huntBuildup — replay seeded demo matches until Gold are building a move
+// at or past the wanted minute: the carrier advanced into the Dockside
+// half, a chain of passes behind him, and a genuine crowd of men around
+// the ball (support beside him, markers closing). Deterministic per seed.
+function huntBuildup(minMinutes, minX, minNear) {
+  for (let s = baseSeed; s < baseSeed + 14; s++) {
+    const m = new Match({ seed: s * 13 + 3, windBand: 'breezy', humanTeam: -1, audio: null });
+    m.fxGoal = (end) => crowd.erupt(end ? 1150 : 130);
+    const dt = 1 / 30;
+    for (let t = 0; t < 140; t += dt) {
+      m.update(dt);
+      crowd.update(dt, t);
+      const o = m.ball.owner;
+      if (o && o.team === 0 && o.x > minX && m.stats[0].passDone >= 4 && m.phase === 'play'
+        && m.elapsedMatchMinutes() >= minMinutes) {
+        let near = 0;
+        for (const sq of m.squads) for (const p of sq) {
+          if (p !== o && Math.hypot(p.x - o.x, p.y - o.y) < 26) near++;
+        }
+        if (near >= minNear) return m;
+      }
+      if (m.phase === 'fulltime') break;
+    }
+  }
+  return null;
+}
+
 function stageShot() {
   const kind = shotMode;
   let found = true;
   if (kind === 'cover') {
     screen = 'menu';
-  } else if (kind === 'buildup' || kind === 'goal') {
+  } else if (kind === 'buildup') {
+    // the main match frame is staged in the dying light: a move still being
+    // built in the last minutes, the LIGHT LEFT bar nearly gone in the same
+    // frame — the stake of the game, visible in a still
+    const m = huntBuildup(78, 66, 4) || huntBuildup(78, 60, 3) || huntBuildup(50, 66, 3) || huntBuildup(0, 74, 3);
+    found = !!m;
+    if (m) { match = m; screen = 'match'; demoMode = true; }
+  } else if (kind === 'goal') {
     found = false;
     let lastM = null;
     for (let s = baseSeed; s < baseSeed + 14 && !found; s++) {
@@ -172,17 +206,7 @@ function stageShot() {
       for (let t = 0; t < 95 && !found; t += dt) {
         m.update(dt);
         crowd.update(dt, t);
-        if (kind === 'buildup') {
-          const o = m.ball.owner;
-          if (o && o.team === 0 && o.x > 74 && m.stats[0].passDone >= 4 && m.phase === 'play') {
-            // a genuine crowd around the ball: men ahead, men closing, a move on
-            let near = 0;
-            for (const sq of m.squads) for (const p of sq) {
-              if (p !== o && Math.hypot(p.x - o.x, p.y - o.y) < 26) near++;
-            }
-            if (near >= 3) found = true;
-          }
-        } else if (m.phase === 'goal' && m.phaseT < 1.5 && m.phaseT > 0.9) {
+        if (m.phase === 'goal' && m.phaseT < 1.5 && m.phaseT > 0.9) {
           // mid-celebration: the card fully up, the wave halfway across the stand
           found = true;
         }
@@ -258,6 +282,50 @@ function runSelftest() {
   m2.applyTactic(0, 'hold');
   add('HOLD SHAPE banks +15 stamina at once', Math.abs(m2.squads[0][2].stamina - Math.min(100, before + TACTICS.hold.recoverPlus)) < 0.01, `${before} -> ${m2.squads[0][2].stamina}`);
   add('PRESS HIGH multiplies pressure by 1.4', TACTICS.press.pressMult === 1.4 && TACTICS.allout.pushUp === 9, 'card numbers locked');
+
+  // the dying light: the level only ever falls with the clock, from full
+  // at kick-off to a quarter at the whistle
+  const lm = new Match({ seed: 3, windBand: 'calm', humanTeam: -1, audio: null });
+  const levels = [];
+  for (let mins = 0; mins <= 90; mins += 10) {
+    if (mins < 45) { lm.half = 1; lm.clockSec = mins; } else { lm.half = 2; lm.clockSec = mins - 45; }
+    levels.push(lm.lightLevel());
+  }
+  add('light level falls monotonically with the clock',
+    levels.every((v, i) => i === 0 || v <= levels[i - 1] + 1e-9) && Math.abs(levels[0] - 1) < 1e-9 && levels[levels.length - 1] <= 0.3,
+    levels.map((v) => v.toFixed(2)).join(' > '));
+
+  // and the rendered roof proves it: the same scene painted at kick-off and
+  // in the last minute — the pitch measurably darker, a man still standing
+  // out of the dark he plays in
+  const oc = document.createElement('canvas');
+  oc.width = 1280; oc.height = 800;
+  const octx = oc.getContext('2d', { willReadFrequently: true });
+  const crowdT = new Crowd(4);
+  const meanLum = (img, x0, y0, x1, y1) => {
+    let sum = 0, n = 0;
+    for (let y = y0; y < y1; y += 4) for (let x = x0; x < x1; x += 4) {
+      const i = (y * 1280 + x) * 4;
+      sum += 0.2126 * img[i] + 0.7152 * img[i + 1] + 0.0722 * img[i + 2];
+      n++;
+    }
+    return sum / n;
+  };
+  const early = new Match({ seed: 3, windBand: 'calm', humanTeam: -1, audio: null });
+  drawScene(octx, early, crowdT, 0);
+  const lumEarly = meanLum(octx.getImageData(0, 0, 1280, 800).data, 240, 280, 1040, 680);
+  const late = new Match({ seed: 3, windBand: 'calm', humanTeam: -1, audio: null });
+  late.half = 2; late.clockSec = 44.4;
+  drawScene(octx, late, crowdT, 0);
+  const imgLate = octx.getImageData(0, 0, 1280, 800).data;
+  const lumLate = meanLum(imgLate, 240, 280, 1040, 680);
+  add('the dying light is measurably darker at the end', lumLate < lumEarly * 0.74,
+    `pitch luminance ${lumEarly.toFixed(1)} -> ${lumLate.toFixed(1)}`);
+  const pp = project(late.squads[0][3].x, late.squads[0][3].y);
+  const lumMan = meanLum(imgLate, Math.round(pp.x) - 14, Math.round(pp.y) - 34, Math.round(pp.x) + 14, Math.round(pp.y) + 4);
+  const lumLocal = meanLum(imgLate, Math.round(pp.x) - 14, Math.round(pp.y) + 96, Math.round(pp.x) + 14, Math.round(pp.y) + 134);
+  add('a player still stands out of the dark', lumMan > lumLocal * 1.35,
+    `man ${lumMan.toFixed(1)} vs the turf beside him ${lumLocal.toFixed(1)}`);
 
   const pass = checks.every((c) => c.pass);
   window.__testResult = { pass, checks };
