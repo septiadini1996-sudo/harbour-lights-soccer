@@ -67,7 +67,7 @@ export const INK = {
 export const TEAMS = [
   {
     id: 'KES', name: 'KESTREL GOLD', short: 'Gold', dirX: 1,
-    shirt: '#f2b234', shorts: '#20242e', trim: '#f6f0e2', keeperShirt: '#ede7d8',
+    shirt: '#f2b234', shorts: '#20242e', trim: '#f6f0e2', keeperShirt: '#e4572e',
     squad: [
       { no: 1, role: 'GK',  name: 'BRAM HALE',    home: [6, 34] },
       { no: 4, role: 'DF',  name: 'OSKAR LIND',   home: [26, 17] },
@@ -78,7 +78,7 @@ export const TEAMS = [
   },
   {
     id: 'DOC', name: 'DOCKSIDE TEAL', short: 'Dockside', dirX: -1,
-    shirt: '#2ec4b6', shorts: '#101820', trim: '#f2b234', keeperShirt: '#23272e',
+    shirt: '#2ec4b6', shorts: '#101820', trim: '#f2b234', keeperShirt: '#6a48a0',
     squad: [
       { no: 1, role: 'GK',  name: 'MAREN VOSS',   home: [99, 34], captain: true, voss: true },
       { no: 4, role: 'DF',  name: 'RUUD BAAS',    home: [79, 17] },

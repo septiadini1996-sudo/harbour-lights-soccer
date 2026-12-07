@@ -261,10 +261,11 @@ function huntClimax(minMinutes, seedCount) {
   return m;
 }
 
-// huntPhotoFinish — replay seeded matches to their whistle until one is
+// findPhotoFinish — replay seeded matches to their whistle until one is
 // settled the way the last frame wants: one goal in it, and the winner
-// struck at 78' or later, so the ledger itself tells a finish
-function huntPhotoFinish() {
+// struck at 78' or later, so the ledger itself tells a finish. The seed
+// travels with the match, because the goal frame hunts in the same game.
+function findPhotoFinish() {
   let best = null;
   for (let s = baseSeed; s < baseSeed + 64; s++) {
     const m = new Match({ seed: s * 13 + 3, windBand: 'breezy', humanTeam: -1, audio: null });
@@ -274,10 +275,57 @@ function huntPhotoFinish() {
     const diff = Math.abs(m.score[0] - m.score[1]);
     const last = m.goals[m.goals.length - 1];
     const winner = m.score[0] > m.score[1] ? 0 : 1;
-    if (diff === 1 && last.team === winner && last.minute >= 78) return m;
-    if (!best && ((diff === 0 && last.minute >= 82) || (diff === 1 && last.team === winner && last.minute >= 72))) best = m;
+    if (diff === 1 && last.team === winner && last.minute >= 78) return { s, match: m };
+    if (!best && ((diff === 0 && last.minute >= 82) || (diff === 1 && last.team === winner && last.minute >= 72))) best = { s, match: m };
   }
   return best;
+}
+
+function huntPhotoFinish() {
+  const found = findPhotoFinish();
+  return found ? found.match : null;
+}
+
+// huntDecider — the goal frame tells the same story as the ledger: it is
+// the photo-finish match's own last goal, the decider itself, caught in
+// its celebration, so the man the card names in frame three is the man
+// the ledger names in frame four. The replay is step for step with the
+// full-time hunt's own scan, so the moment is exact and deterministic.
+function huntDecider() {
+  const pf = findPhotoFinish();
+  if (!pf || pf.match.goals.length === 0) return null;
+  const target = pf.match.goals.length;
+  const m = new Match({ seed: pf.s * 13 + 3, windBand: 'breezy', humanTeam: -1, audio: null });
+  m.fxGoal = (end) => crowd.erupt(end ? 1150 : 130);
+  const dt = 1 / 30;
+  for (let t = 0; t < 140; t += dt) {
+    m.update(dt);
+    crowd.update(dt, t);
+    if (m.phase === 'goal' && m.goals.length === target && m.phaseT < 1.5 && m.phaseT > 0.9) return m;
+    if (m.phase === 'fulltime') break;
+  }
+  return null;
+}
+
+// huntGoldGoal — the goal frame's fallback quarry: a Kestrel Gold goal
+// (Mercer, No.9, when wantNo names him; any gold shirt when it does not),
+// caught mid-celebration with the card fully up
+function huntGoldGoal(wantNo, seedCount) {
+  for (let s = baseSeed; s < baseSeed + seedCount; s++) {
+    const m = new Match({ seed: s * 13 + 3, windBand: 'breezy', humanTeam: -1, audio: null });
+    m.fxGoal = (end) => crowd.erupt(end ? 1150 : 130);
+    const dt = 1 / 30;
+    for (let t = 0; t < 140; t += dt) {
+      m.update(dt);
+      crowd.update(dt, t);
+      if (m.phase === 'goal' && m.phaseT < 1.5 && m.phaseT > 0.9) {
+        const g = m.goals[m.goals.length - 1];
+        if (g && g.team === 0 && (wantNo === null || g.no === wantNo)) return m;
+      }
+      if (m.phase === 'fulltime') break;
+    }
+  }
+  return null;
 }
 
 function stageShot() {
@@ -290,13 +338,21 @@ function stageShot() {
     // — a shot in flight inside the Dockside box, Voss exploding, the LIGHT
     // LEFT bar nearly gone in the same frame. If no struck ball can be
     // found, the older quarries stand as the fallback chain, untouched.
+    // (A denser crowd was hunted for this frame once — six men within
+    // twenty units — and the only such moment in three hundred matches
+    // cost the dive, the depth and the scoreline, so it was refused.)
     const m = huntClimax(78, 48) || huntClimax(74, 48)
       || huntAttack(80, 86, 80) || huntAttack(78, 84, 60) || huntAttack(72, 80, 40)
       || huntBuildup(78, 66, 4) || huntBuildup(78, 60, 3) || huntBuildup(50, 66, 3) || huntBuildup(0, 74, 3);
     found = !!m;
     if (m) { match = m; screen = 'match'; demoMode = true; }
   } else if (kind === 'goal') {
-    found = false;
+    // the goal frame is a Gold goal: best of all the decider of the
+    // photo-finish match itself, so frames three and four tell one story;
+    // behind it a Mercer goal, then any Gold goal, then the old hunt
+    const gm = huntDecider() || huntGoldGoal(9, 48) || huntGoldGoal(null, 24);
+    found = !!gm;
+    if (gm) { match = gm; screen = 'match'; demoMode = true; }
     let lastM = null;
     for (let s = baseSeed; s < baseSeed + 14 && !found; s++) {
       const m = new Match({ seed: s * 13 + 3, windBand: 'breezy', humanTeam: -1, audio: null });

@@ -4,7 +4,7 @@
 // so the input layer can find what a tap meant.
 
 import { INK, TEAMS, TACTICS, clamp } from './config.js';
-import { drawPlayerFigure } from './render.js';
+import { drawPlayerFigure, skinFor } from './render.js';
 
 export const STAKE = 'WIN THE ROOFTOP FINAL BEFORE THE LAST FERRY SAILS — ITS ENGINES POWER THE FLOODLIGHTS, AND WHEN IT LEAVES AT FULL TIME, THE LIGHTS GO OUT.';
 export const VOSS_LINE = 'SHE NEVER MOVES FIRST.';
@@ -182,7 +182,15 @@ export function drawMatchHUD(ctx, ui, view) {
   drawCallout(ctx, match);
   if (match.humanTeam >= 0) drawPlayerCard(ctx, match, charge);
   if (view.rosterOpen) drawRoster(ctx, match);
-  text(ctx, 'TAB SWITCH · R TEAM SHEET · ESC MENU', 1270, 788, { size: 10.5, align: 'right', color: 'rgba(246,240,226,0.75)', weight: 700 });
+  // the keys hint rides on a tab of dark glass at the ledger's right end:
+  // bare cream letters drowned where the strip's cream paper ran beneath
+  // them, so the glass sits behind the words and they read the whole way
+  const hint = 'TAB SWITCH · R TEAM SHEET · ESC MENU';
+  ctx.font = '700 10.5px Georgia, serif';
+  const hintW = ctx.measureText(hint).width;
+  ctx.fillStyle = 'rgba(6,14,12,0.8)';
+  ctx.beginPath(); ctx.roundRect(1270 - hintW - 18, 774, hintW + 18, 20, 6); ctx.fill();
+  text(ctx, hint, 1261, 788, { size: 10.5, align: 'right', color: INK.cream, weight: 700 });
 }
 
 // drawMenu — the front door: the stake, the light, the woman to beat
@@ -207,7 +215,7 @@ export function drawMenu(ctx, ui, view) {
   drawPlayerFigure(ctx, 1001, 268, 3.1, {
     shirt: TEAMS[1].keeperShirt, shorts: TEAMS[1].shorts, trim: TEAMS[1].trim, no: 1,
     keeper: true, voss: true, captain: true, face: -Math.PI / 2, runPhase: 0,
-    dive: 0, celebrate: false, time, skin: '#e8b98d', hair: '#20242c', numberInk: '#f6f0e2',
+    dive: 0, celebrate: false, time, skin: skinFor(1, 1), hair: '#20242c', numberInk: '#f6f0e2',
   });
   text(ctx, 'MAREN VOSS', 1001, 316, { size: 27, weight: 700, align: 'center' });
   text(ctx, 'DOCKSIDE CAPTAIN & KEEPER', 1001, 340, { size: 13.5, weight: 700, align: 'center', color: INK.tealDeep });

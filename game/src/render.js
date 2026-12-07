@@ -398,6 +398,10 @@ export function drawPlayerFigure(ctx, sx, sy, s, opt) {
     ctx.beginPath(); ctx.moveTo(kx, ky); ctx.lineTo(ax, ay); ctx.stroke();
     ctx.fillStyle = '#14100c';
     ctx.beginPath(); ctx.ellipse(fx, -0.4 * s, 2.6 * s, 1.5 * s, 0, 0, Math.PI * 2); ctx.fill();
+    // the boot's second tone: a pale upper over the dark sole, so the
+    // footwear reads as footwear and not as a smudge on the turf
+    ctx.fillStyle = 'rgba(246,240,226,0.8)';
+    ctx.beginPath(); ctx.ellipse(fx, -1.05 * s, 1.8 * s, 0.85 * s, 0, 0, Math.PI * 2); ctx.fill();
   }
   // torso in the kit colour, two-tone: the floodlit side and the harbour
   // side of the same shirt, then the shorts over the hips with their shade
@@ -493,13 +497,31 @@ export function drawPlayerFigure(ctx, sx, sy, s, opt) {
     ctx.lineWidth = 1.3 * s;
     ctx.beginPath(); ctx.arc(0, -27.6 * s, 3.3 * s, Math.PI * 1.18, Math.PI * 1.52); ctx.stroke();
   }
+  // the dying light's rim: as the lamps fail the men are edged in their
+  // last warmth — a whisper of outline along the lit side, so a figure
+  // never melts into the turf he stands on (only the match passes rim;
+  // the menu portrait stands in full light and goes without)
+  const rim = opt.rim ?? 0;
+  if (rim > 0.02) {
+    ctx.strokeStyle = `rgba(255,238,196,${(0.38 * rim).toFixed(3)})`;
+    ctx.lineWidth = 1.25 * s;
+    ctx.beginPath(); ctx.arc(0, -26.4 * s, 5.15 * s, Math.PI * 1.03, Math.PI * 1.52); ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(-6.55 * s, -20.4 * s); ctx.lineTo(-6.55 * s, -8.6 * s); ctx.stroke();
+  }
   // a facing tick: a stud of light on the side he is turned to
   ctx.fillStyle = 'rgba(255,238,196,0.85)';
   ctx.beginPath(); ctx.arc(Math.cos(face ?? 0) * 5.4 * s, -24.6 * s + Math.sin(face ?? 0) * 1.6 * s, 1.15 * s, 0, Math.PI * 2); ctx.fill();
   ctx.restore();
 }
 
-const SKINS = ['#e8b98d', '#c6885a', '#8a5a34', '#f0c8a0', '#6e4525'];
+// skinFor — every man his own skin: ten distinct tones dealt by name, so
+// no two footballers on the roof share a face's colour, and the menu's
+// portrait of a man matches the man on the pitch exactly
+const SKIN_BY_MAN = {
+  '0:1': '#c6885a', '0:4': '#f2cfa4', '0:5': '#a06a3c', '0:8': '#75502c', '0:9': '#e8b98d',
+  '1:1': '#dcab7c', '1:4': '#5f3d21', '1:5': '#d19d66', '1:8': '#8a5a34', '1:9': '#b57a48',
+};
+export function skinFor(team, no) { return SKIN_BY_MAN[`${team}:${no}`] ?? '#c6885a'; }
 const HAIRS = ['#191410', '#2e1d10', '#4a3220', '#0f0f12', '#5d4a2a'];
 
 // drawBallTrail — a struck ball in the air leaves a dotted arc behind it,
@@ -535,6 +557,10 @@ function drawBallTrail(ctx, ball) {
 
 // drawPlayersAndBall — everyone on the pitch, far men first, then the ball
 export function drawPlayersAndBall(ctx, match, time) {
+  // the rim the dying light lends the men: nothing while the lamps are
+  // full, a full edge of warm light by the time they reach a quarter
+  const level = match.lightLevel ? match.lightLevel() : 1;
+  const rim = clamp((0.66 - level) / 0.4, 0, 1);
   const all = [];
   for (let t = 0; t < 2; t++) for (const p of match.squads[t]) all.push(p);
   all.sort((a, b) => a.y - b.y);
@@ -573,7 +599,7 @@ export function drawPlayersAndBall(ctx, match, time) {
       face: p.face, runPhase: p.runPhase,
       dive: p.state === 'dive' ? (p.diveToY > p.y ? 1 : -1) : 0,
       celebrate: p.state === 'celebrate', time,
-      skin: SKINS[(p.no + p.team * 3) % SKINS.length],
+      skin: skinFor(p.team, p.no), rim,
       hair: HAIRS[(p.no * 2 + p.team) % HAIRS.length],
       hairStyle: p.isKeeper ? 0 : (p.no + p.team) % 3,
       socks: team.trim,
