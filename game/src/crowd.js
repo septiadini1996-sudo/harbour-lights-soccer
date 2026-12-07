@@ -1,0 +1,81 @@
+// crowd.js — the rooftop crowd: hundreds of harbour regulars in two kits and
+// cream, swaying with the game, and when the ball crosses the line a wave
+// rolls through them twice while the gold paper confetti falls.
+
+import { createRng } from './config.js';
+
+const STAND_COLOURS = ['#f2b234', '#2ec4b6', '#f6f0e2', '#ede7d8', '#e4572e', '#7fb3c8', '#f2b234', '#2ec4b6'];
+
+export class Crowd {
+  // dots are laid out by the renderer in stand rectangles; each dot keeps its
+  // own sway phase so the stand never moves as one block
+  constructor(seed) {
+    const rng = createRng(seed * 331 + 7);
+    this.dots = [];
+    const stands = [
+      { x: 132, y: 96, w: 1016, h: 74 },   // the long north stand
+      { x: 8, y: 250, w: 44, h: 380 },     // west end
+      { x: 1228, y: 250, w: 44, h: 380 },  // east end
+    ];
+    for (const s of stands) {
+      const cols = Math.floor(s.w / 17), rows = Math.floor(s.h / 15);
+      for (let r = 0; r < rows; r++) {
+        for (let c = 0; c < cols; c++) {
+          this.dots.push({
+            x: s.x + 8 + c * 17 + rng() * 6,
+            y: s.y + 9 + r * 15 + rng() * 5,
+            colour: STAND_COLOURS[Math.floor(rng() * STAND_COLOURS.length)],
+            phase: rng() * Math.PI * 2,
+            size: 2.6 + rng() * 1.8,
+          });
+        }
+      }
+    }
+    this.waveT = -1;      // seconds since the goal that started the wave; -1 = calm
+    this.confetti = [];
+    this.rng = rng;
+  }
+
+  // erupt — a goal: start the wave and throw the gold paper
+  erupt(ballScreenX) {
+    this.waveT = 0;
+    this.confetti = [];
+    for (let i = 0; i < 140; i++) {
+      this.confetti.push({
+        x: ballScreenX + (this.rng() - 0.5) * 400,
+        y: 130 + this.rng() * 130,
+        vx: (this.rng() - 0.5) * 26,
+        vy: 20 + this.rng() * 34,
+        rot: this.rng() * Math.PI,
+        vr: (this.rng() - 0.5) * 5,
+        gold: this.rng() < 0.7,
+      });
+    }
+  }
+
+  get waving() { return this.waveT >= 0; }
+
+  update(dt, time) {
+    if (this.waveT >= 0) {
+      this.waveT += dt;
+      if (this.waveT > 2.6) this.waveT = -1;
+    }
+    for (const c of this.confetti) {
+      c.x += c.vx * dt; c.y += c.vy * dt; c.rot += c.vr * dt;
+      c.vy += 14 * dt; c.vx *= (1 - 0.6 * dt);
+    }
+    this.confetti = this.confetti.filter((c) => c.y < 780);
+    this.time = time;
+  }
+
+  // liftOf — how high one dot bounces: its idle sway, or the passing wave front
+  liftOf(dot) {
+    let lift = Math.sin(this.time * 1.7 + dot.phase) * 1.6;
+    if (this.waveT >= 0) {
+      const front = (this.waveT / 2.6) * 1500 - 120;   // the wave rolls left to right, twice over
+      const d = Math.abs(dot.x - (front % 1400));
+      if (d < 90) lift -= Math.sin((1 - d / 90) * Math.PI * 0.5) * 14;
+    }
+    return lift;
+  }
+}
