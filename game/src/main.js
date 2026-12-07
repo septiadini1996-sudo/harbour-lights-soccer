@@ -522,6 +522,48 @@ function runSelftest() {
   }
   add('the celebration gathers around the scorer', peakMates >= 2, `peak ${peakMates} mates within 12 of ${peakScorer}`);
 
+  // the keeper's hands (the freeze Cio found on his iPad, 8 Dec): a
+  // throw she has just made is not hers to catch again in the same
+  // breath, and while she holds the ball nobody hunts it. Seed 81 is
+  // the match that used to lock — Hale gathered his own punt again
+  // and again from 75s to the whistle (17.4s held, hunters at 0.00)
+  const km = new Match({ seed: 81, windBand: 'breezy', humanTeam: -1, audio: null });
+  let longestHold = 0, holdRun = 0, closestHunter = Infinity;
+  {
+    const dt = 1 / 30;
+    for (let t = 0; t < 200; t += dt) {
+      km.update(dt);
+      const o = km.ball.owner;
+      if (o && o.isKeeper && km.phase === 'play') {
+        holdRun += dt;
+        if (holdRun > longestHold) longestHold = holdRun;
+        for (const foe of km.squads[1 - o.team]) {
+          const d = Math.hypot(foe.x - o.x, foe.y - o.y);
+          if (d < closestHunter) closestHunter = d;
+        }
+      } else holdRun = 0;
+      if (km.phase === 'fulltime') break;
+    }
+  }
+  add('a keeper always gets her throw away', longestHold < 1.6, `longest held ${longestHold.toFixed(2)}s in the match that used to lock`);
+  add('nobody hunts a ball already in the keeper\u2019s hands', closestHunter > 3, `closest hunter ${closestHunter === Infinity ? 'n/a' : closestHunter.toFixed(1)} units from a held ball`);
+  add('keepers still catch what they should', km.stats[0].saves + km.stats[1].saves > 0, `saves=${km.stats[0].saves}+${km.stats[1].saves} in that match`);
+
+  // and at the live step (1/120, the one the real game runs on, where
+  // a thrown ball moves half a unit a step and the old catch gathered
+  // every single throw back): a forced hold must end in a throw that
+  // stays thrown
+  const fm = new Match({ seed: 5, windBand: 'calm', humanTeam: -1, audio: null });
+  const hk = fm.squads[0][0];
+  fm.ball.owner = hk; hk.holdBallT = 0.05; hk.state = 'hold';
+  let thrown = false, gatheredBack = false;
+  for (let i = 0; i < 360 && !gatheredBack; i++) {
+    fm.update(1 / 120);
+    if (!thrown && fm.ball.strikeKind === 'punt' && !fm.ball.owner) thrown = true;
+    else if (thrown && fm.ball.owner === hk) gatheredBack = true;
+  }
+  add('at the live step her throw stays thrown', thrown && !gatheredBack, `thrown=${thrown} gathered straight back=${gatheredBack}`);
+
   // the wind, isolated: the same lob struck with and without a gusty crosswind
   const flight = (withWind) => {
     const wind = withWind ? new HarbourWind('gusty', 5) : null;

@@ -128,14 +128,14 @@ function carrierThink(match, p, dt) {
 }
 
 // supportSpot — where an off-ball man belongs: his station, shifted with the ball
-function supportSpot(match, p) {
+function supportSpot(match, p, plain = false) {
   const ball = match.ball;
   const tac = match.tactic[p.team];
   const push = tac ? tac.pushUp * dirOf(p.team) : 0;
   let sx = p.homeX + (ball.x - PITCH_W / 2) * 0.30 + (p.role === 'GK' ? 0 : push);
   let sy = p.homeY + (ball.y - GOAL_Y) * 0.20;
   const weHave = ball.owner && ball.owner.team === p.team;
-  if (weHave && ball.owner !== p) {
+  if (!plain && weHave && ball.owner !== p) {
     // build the triangle: one man wide, one beyond the ball line
     if (p.role === 'MID') { sx = ball.x - dirOf(p.team) * 6; sy = ball.y > GOAL_Y ? 12 : PITCH_H - 12; }
     if (p.role === 'FWD') { sx = ball.x + dirOf(p.team) * 19; sy = clamp(ball.y + (ball.y > GOAL_Y ? -12 : 12), 6, PITCH_H - 6); }
@@ -214,6 +214,18 @@ function runAIPlayer(match, p, dt) {
     const tMeet = clamp(dist(p.x, p.y, ball.x, ball.y) / 55, 0.1, 0.8);
     p.state = 'run';
     p.moveToward(ball.x + ball.vx * tMeet * 0.6, ball.y + ball.vy * tMeet * 0.6, dt, 1);
+    return;
+  }
+
+  // a keeper holds the ball: nobody hunts what is already in her
+  // hands — not the men who would press a carrier into the ground,
+  // not her own men drifting in after it. Both sides fall back to
+  // their plain stations until she throws (the crowd Cio watched
+  // gather on a held ball, 8 Dec)
+  if (ball.owner && ball.owner.isKeeper) {
+    const [sx, sy] = supportSpot(match, p, true);
+    p.state = dist(p.x, p.y, sx, sy) > 4 ? 'run' : 'idle';
+    p.moveToward(sx, sy, dt, 0.8);
     return;
   }
 

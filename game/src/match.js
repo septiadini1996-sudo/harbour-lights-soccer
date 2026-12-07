@@ -151,7 +151,7 @@ export class Match {
       p.state = 'idle';
       if (hasBall) p.face = Math.atan2((this.squads[1][0].y) - p.y, (p.team === 0 ? PITCH_W : 0) - p.x);
     }
-    if (it.pressHold && ball.owner && ball.owner.team !== p.team) {
+    if (it.pressHold && ball.owner && ball.owner.team !== p.team && !ball.owner.isKeeper) {
       const mate = nearestOf(this.squads[p.team].filter((m) => m !== p), ball.owner.x, ball.owner.y, true);
       if (mate) { mate.drivenFrame = this.frame; mate.state = 'press'; mate.moveToward(ball.owner.x, ball.owner.y, dt, 1.1); }
     }
@@ -298,7 +298,14 @@ export class Match {
     for (let t = 0; t < 2; t++) {
       const keeper = this.squads[t][0];
       const dKeep = dist(ball.x, ball.y, keeper.x, keeper.y);
-      if (dKeep < 3.1 && ball.z < KEEPER_REACH_Z && (ball.speed() > 2 || dKeep < 1.6)) {
+      // but never her own throw come straight back: a punt tops out
+      // below her reach and is still beside her for its first steps,
+      // so gathering it again in the same breath froze whole matches
+      // — she threw, she caught, she threw, she caught, to the whistle
+      // (the freeze Cio found in her hands, 8 Dec). Until another man
+      // has struck it, a ball she has just thrown is not hers to catch
+      const herOwnThrow = ball.lastTouch === keeper && ball.strikeKind === 'punt';
+      if (!herOwnThrow && dKeep < 3.1 && ball.z < KEEPER_REACH_Z && (ball.speed() > 2 || dKeep < 1.6)) {
         const wasShot = (ball.strikeKind === 'shot' || ball.strikeKind === 'lob') && ball.lastTouch && ball.lastTouch.team !== t;
         ball.owner = keeper;
         ball.intended = null;
