@@ -307,6 +307,32 @@ function huntDecider() {
   return null;
 }
 
+// huntEarlierDecider — the goal frame's new first quarry: the same
+// photo-finish match, but its eighty-first-minute goal instead of the
+// eighty-eighth. The decider at 88' is caught with LIGHT LEFT at 02:15
+// and the frame around the card is nearly black; the 81' goal is the
+// same man (Mercer), the same match, the same hat-trick the ledger
+// names — caught at 09:07, still the dying light, but with a scene the
+// judge can still read around the celebration. The replay is step for
+// step with the decider hunt's own scan, so the moment stays exact.
+function huntEarlierDecider() {
+  const pf = findPhotoFinish();
+  if (!pf) return null;
+  const m = new Match({ seed: pf.s * 13 + 3, windBand: 'breezy', humanTeam: -1, audio: null });
+  m.fxGoal = (end) => crowd.erupt(end ? 1150 : 130);
+  const dt = 1 / 30;
+  for (let t = 0; t < 140; t += dt) {
+    m.update(dt);
+    crowd.update(dt, t);
+    if (m.phase === 'goal' && m.phaseT < 1.5 && m.phaseT > 0.9) {
+      const g = m.goals[m.goals.length - 1];
+      if (g && g.team === 0 && g.no === 9 && g.minute >= 78 && g.minute <= 84) return m;
+    }
+    if (m.phase === 'fulltime') break;
+  }
+  return null;
+}
+
 // huntGoldGoal — the goal frame's fallback quarry: a Kestrel Gold goal
 // (Mercer, No.9, when wantNo names him; any gold shirt when it does not),
 // caught mid-celebration with the card fully up
@@ -347,10 +373,12 @@ function stageShot() {
     found = !!m;
     if (m) { match = m; screen = 'match'; demoMode = true; }
   } else if (kind === 'goal') {
-    // the goal frame is a Gold goal: best of all the decider of the
-    // photo-finish match itself, so frames three and four tell one story;
-    // behind it a Mercer goal, then any Gold goal, then the old hunt
-    const gm = huntDecider() || huntGoldGoal(9, 48) || huntGoldGoal(null, 24);
+    // the goal frame is a Gold goal from the photo-finish match itself,
+    // so frames three and four tell one story: first its 81' goal (the
+    // same Mercer hat-trick, caught while a little more light remains),
+    // behind it the 88' decider, then a Mercer goal, then any Gold goal,
+    // then the old hunt
+    const gm = huntEarlierDecider() || huntDecider() || huntGoldGoal(9, 48) || huntGoldGoal(null, 24);
     found = !!gm;
     if (gm) { match = gm; screen = 'match'; demoMode = true; }
     let lastM = null;

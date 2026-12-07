@@ -58,8 +58,11 @@ function pitchPath(ctx) {
 
 // drawHarbour — sky, water, cranes, containers and one lit ship, all
 // silhouette; as the light level falls the whole harbour sinks with it,
-// while the ferry's windows stay lit — she is the light's source
-function drawHarbour(ctx, time, level) {
+// while the ferry's windows stay lit — she is the light's source. Once
+// the whistle has gone she is under way (gone): smaller, further out,
+// her wake trailing behind her — the roof is dark because she left,
+// and the full-time frame can watch her leave
+function drawHarbour(ctx, time, level, gone = false) {
   const d = 1 - level;
   const sky = ctx.createLinearGradient(0, 0, 0, 210);
   sky.addColorStop(0, mixHex(INK.nightTop, '#03080b', d * 0.7));
@@ -110,7 +113,22 @@ function drawHarbour(ctx, time, level) {
     ctx.fillRect(760 + i * 34, 132 - (i % 2) * 12, 30, 1.4);
   }
   // the last ferry, lit, waiting on the right — it sails at full time;
-  // its windows never dim: the light on the roof is borrowed from her
+  // its windows never dim: the light on the roof is borrowed from her.
+  // Under way she rides smaller and further out, already slipping past
+  // the frame's edge, and her wake lies on the water behind her stern
+  if (gone) {
+    // her wake lies in the open water between the stand's end and her
+    // stern — three short streaks, fading as they fall behind her
+    for (let i = 0; i < 3; i++) {
+      ctx.fillStyle = `rgba(223,233,228,${(0.16 - i * 0.05).toFixed(3)})`;
+      ctx.fillRect(1162 + i * 4, 154 + i * 5, 36 - i * 8, 2);
+    }
+    ctx.save();
+    ctx.translate(1216, 138);
+    ctx.scale(0.85, 0.85);
+    ctx.translate(-1216, -138);
+    ctx.translate(40, 3);
+  }
   ctx.fillStyle = '#0a1820';
   poly(ctx, [[1150, 128], [1264, 128], [1248, 148], [1166, 148]], '#0a1820');
   ctx.fillRect(1180, 112, 52, 16);
@@ -122,6 +140,7 @@ function drawHarbour(ctx, time, level) {
   mast.addColorStop(1, 'rgba(255,238,196,0)');
   ctx.fillStyle = mast;
   ctx.beginPath(); ctx.arc(1202, 99, 15, 0, Math.PI * 2); ctx.fill();
+  if (gone) ctx.restore();
 }
 
 // drawStand — one stand block; the crowd dots themselves belong to crowd.js
@@ -592,7 +611,7 @@ export function drawPlayersAndBall(ctx, match, time) {
     }
     // figures render a touch larger than in v1.1 — a render scale only;
     // every logical number (speed, reach, stamina) is untouched
-    drawPlayerFigure(ctx, pr.x, pr.y, pr.s * 1.17, {
+    drawPlayerFigure(ctx, pr.x, pr.y, pr.s * 1.24, {
       shirt: p.isKeeper ? team.keeperShirt : team.shirt,
       shorts: team.shorts, trim: team.trim, no: p.no,
       keeper: p.isKeeper, voss: p.voss, captain: p.captain,
@@ -654,7 +673,7 @@ export function drawPlayersAndBall(ctx, match, time) {
 // at full strength, so they stand out of the dying light
 export function drawScene(ctx, match, crowd, time) {
   const level = match && match.lightLevel ? match.lightLevel() : 1;
-  drawHarbour(ctx, time, level);
+  drawHarbour(ctx, time, level, !!(match && match.phase === 'fulltime'));
   drawStandShells(ctx, level);
   if (crowd) drawCrowdDots(ctx, crowd);
   // the roof deck behind the pitch
