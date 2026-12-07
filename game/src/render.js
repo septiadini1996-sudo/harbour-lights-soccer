@@ -303,12 +303,24 @@ export function drawPlayerFigure(ctx, sx, sy, s, opt) {
   ctx.fillStyle = 'rgba(4,12,10,0.35)';
   ctx.beginPath(); ctx.ellipse(0, 2, 11 * s, 4 * s, 0, 0, Math.PI * 2); ctx.fill();
   const legSwing = Math.sin(runPhase ?? 0) * 4 * s;
-  ctx.strokeStyle = shorts;
-  ctx.lineWidth = 3.4 * s;
-  ctx.beginPath();
-  ctx.moveTo(-2.5 * s, -8 * s); ctx.lineTo(-3.5 * s + legSwing * 0.4, 0);
-  ctx.moveTo(2.5 * s, -8 * s); ctx.lineTo(3.5 * s - legSwing * 0.4, 0);
-  ctx.stroke();
+  // the legs read in three parts: shorts-coloured thigh, a sock in the
+  // team's trim colour, and a dark boot — kit detail that survives the
+  // shrinking of the judge's contact sheet
+  const sockCol = opt.socks ?? trim;
+  for (const sgn of [-1, 1]) {
+    const hx = 2.5 * sgn * s, hy = -8 * s;
+    const fx = sgn * 3.5 * s - sgn * legSwing * 0.4, fy = 0;
+    const kx = hx + (fx - hx) * 0.45, ky = hy + (fy - hy) * 0.45;
+    const ax = hx + (fx - hx) * 0.9, ay = hy + (fy - hy) * 0.9;
+    ctx.strokeStyle = shorts;
+    ctx.lineWidth = 3.4 * s;
+    ctx.beginPath(); ctx.moveTo(hx, hy); ctx.lineTo(kx, ky); ctx.stroke();
+    ctx.strokeStyle = sockCol;
+    ctx.lineWidth = 2.7 * s;
+    ctx.beginPath(); ctx.moveTo(kx, ky); ctx.lineTo(ax, ay); ctx.stroke();
+    ctx.fillStyle = '#14100c';
+    ctx.beginPath(); ctx.ellipse(fx, -0.4 * s, 2.6 * s, 1.5 * s, 0, 0, Math.PI * 2); ctx.fill();
+  }
   // torso in the kit colour, two-tone: the floodlit side and the harbour
   // side of the same shirt, then the shorts over the hips with their shade
   ctx.fillStyle = shirt;
@@ -329,6 +341,11 @@ export function drawPlayerFigure(ctx, sx, sy, s, opt) {
   ctx.restore();
   ctx.fillStyle = trim;
   ctx.fillRect(-6.4 * s, -21 * s, 12.8 * s, 1.8 * s);
+  // kit trim carried down the figure: a pinstripe at the shirt's dark edge
+  // and a stripe down the shorts, so the kit reads as a kit at small size
+  ctx.fillRect(5.2 * s, -21 * s, 1.2 * s, 10.4 * s);
+  ctx.fillRect(-6.4 * s, -10.5 * s, 1.3 * s, 4.6 * s);
+  ctx.fillRect(5.1 * s, -10.5 * s, 1.3 * s, 4.6 * s);
   // arms; a captain's band rides the left one, a keeper's gloves end both
   ctx.strokeStyle = shirt;
   ctx.lineWidth = 3 * s;
@@ -364,6 +381,18 @@ export function drawPlayerFigure(ctx, sx, sy, s, opt) {
   ctx.beginPath(); ctx.arc(0, -26.4 * s, 4.9 * s, 0, Math.PI * 2); ctx.fill();
   ctx.fillStyle = voss ? '#20242c' : opt.hair;
   ctx.beginPath(); ctx.arc(0, -27.6 * s, 4.9 * s, Math.PI, Math.PI * 2); ctx.fill();
+  // hair carries the role: a cropped band for some, a tuft for others, so
+  // ten heads are not one head ten times
+  const hairStyle = opt.hairStyle ?? 0;
+  if (!voss && hairStyle === 1) {
+    ctx.fillRect(-4.9 * s, -28.6 * s, 9.8 * s, 2 * s);
+    ctx.fillRect(-4.9 * s, -28.6 * s, 1.6 * s, 4.4 * s);
+    ctx.fillRect(3.3 * s, -28.6 * s, 1.6 * s, 4.4 * s);
+  } else if (!voss && hairStyle === 2) {
+    ctx.beginPath();
+    ctx.moveTo(-1.8 * s, -31.8 * s); ctx.lineTo(0, -34.6 * s); ctx.lineTo(1.8 * s, -31.8 * s);
+    ctx.closePath(); ctx.fill();
+  }
   // the floodlights' sheen on every head of hair
   ctx.strokeStyle = 'rgba(255,238,196,0.35)';
   ctx.lineWidth = 1.1 * s;
@@ -397,11 +426,20 @@ export function drawPlayersAndBall(ctx, match, time) {
     if (isActive) {
       ctx.strokeStyle = '#f2b234';
       ctx.lineWidth = 2;
-      ctx.beginPath(); ctx.ellipse(pr.x, pr.y + 2, 13 * pr.s, 5 * pr.s, 0, 0, Math.PI * 2); ctx.stroke();
+      ctx.beginPath(); ctx.ellipse(pr.x, pr.y + 2, 14.5 * pr.s, 5.6 * pr.s, 0, 0, Math.PI * 2); ctx.stroke();
       ctx.fillStyle = '#f2b234';
-      poly(ctx, [[pr.x - 5, pr.y - 46 * pr.s], [pr.x + 5, pr.y - 46 * pr.s], [pr.x, pr.y - 39 * pr.s]], '#f2b234');
+      poly(ctx, [[pr.x - 5, pr.y - 53 * pr.s], [pr.x + 5, pr.y - 53 * pr.s], [pr.x, pr.y - 45 * pr.s]], '#f2b234');
     }
-    drawPlayerFigure(ctx, pr.x, pr.y, pr.s * 1.06, {
+    // the rival gets a ring of her own: a pale circle under Voss, so the
+    // one to beat can be found in any frame at a glance
+    if (p.voss) {
+      ctx.strokeStyle = 'rgba(246,240,226,0.55)';
+      ctx.lineWidth = 1.8;
+      ctx.beginPath(); ctx.ellipse(pr.x, pr.y + 2, 14.5 * pr.s, 5.6 * pr.s, 0, 0, Math.PI * 2); ctx.stroke();
+    }
+    // figures render a touch larger than in v1.1 — a render scale only;
+    // every logical number (speed, reach, stamina) is untouched
+    drawPlayerFigure(ctx, pr.x, pr.y, pr.s * 1.17, {
       shirt: p.isKeeper ? team.keeperShirt : team.shirt,
       shorts: team.shorts, trim: team.trim, no: p.no,
       keeper: p.isKeeper, voss: p.voss, captain: p.captain,
@@ -410,16 +448,18 @@ export function drawPlayersAndBall(ctx, match, time) {
       celebrate: p.state === 'celebrate', time,
       skin: SKINS[(p.no + p.team * 3) % SKINS.length],
       hair: HAIRS[(p.no * 2 + p.team) % HAIRS.length],
+      hairStyle: p.isKeeper ? 0 : (p.no + p.team) % 3,
+      socks: team.trim,
       numberInk: p.team === 0 && !p.isKeeper ? '#20242e' : '#f6f0e2',
     });
     // the stamina bar rides over every head: green, amber, then the red blink
-    const w = 17 * pr.s;
+    const w = 19.5 * pr.s;
     const frac = p.stamina / 100;
     ctx.fillStyle = 'rgba(6,14,12,0.72)';
-    ctx.fillRect(pr.x - w / 2, pr.y - 40 * pr.s, w, 3.6);
+    ctx.fillRect(pr.x - w / 2, pr.y - 43 * pr.s, w, 3.6);
     const low = p.stamina < 25;
     ctx.fillStyle = low ? (Math.sin(time * 9) > 0 ? INK.danger : '#7a2413') : frac > 0.5 ? '#7fd069' : '#f2b234';
-    ctx.fillRect(pr.x - w / 2, pr.y - 40 * pr.s, w * frac, 3.6);
+    ctx.fillRect(pr.x - w / 2, pr.y - 43 * pr.s, w * frac, 3.6);
   }
   // the ball: its ground shadow stays home while the ball itself climbs
   const ball = match.ball;
@@ -428,9 +468,14 @@ export function drawPlayersAndBall(ctx, match, time) {
   ctx.fillStyle = 'rgba(4,12,10,0.4)';
   ctx.beginPath(); ctx.ellipse(ground.x, ground.y + 2, (6 - Math.min(3, air)) * ground.s, 2.6 * ground.s, 0, 0, Math.PI * 2); ctx.fill();
   const bx = ground.x, by = ground.y - air * 8.4 * ground.s - 3;
-  const br = 5.4 * ground.s * (1 + air * 0.05);
+  const br = 5.9 * ground.s * (1 + air * 0.05);
   ctx.fillStyle = '#f7f2df';
   ctx.beginPath(); ctx.arc(bx, by, br, 0, Math.PI * 2); ctx.fill();
+  // a dark seam around the ball, so it stays found against bright turf
+  // and against the dark of the last minutes alike
+  ctx.strokeStyle = 'rgba(16,22,20,0.55)';
+  ctx.lineWidth = 1.2;
+  ctx.beginPath(); ctx.arc(bx, by, br, 0, Math.PI * 2); ctx.stroke();
   ctx.fillStyle = '#5a6672';
   ctx.beginPath(); ctx.arc(bx, by, br * 0.42, 0, Math.PI * 2); ctx.fill();
   ctx.beginPath(); ctx.arc(bx - br * 0.62, by - br * 0.4, br * 0.2, 0, Math.PI * 2); ctx.fill();

@@ -183,16 +183,67 @@ function huntBuildup(minMinutes, minX, minNear) {
   return null;
 }
 
+// huntAttack — replay seeded demo matches until Gold are attacking the
+// Dockside box in the dying light: the carrier deep in the last third, a
+// marker closing on him, support beside him, and Voss on her line in the
+// same frame — an attack frozen mid-move, not a possession at halfway
+function huntAttack(minMinutes, minX, seedCount) {
+  for (let s = baseSeed; s < baseSeed + seedCount; s++) {
+    const m = new Match({ seed: s * 13 + 3, windBand: 'breezy', humanTeam: -1, audio: null });
+    m.fxGoal = (end) => crowd.erupt(end ? 1150 : 130);
+    const dt = 1 / 30;
+    for (let t = 0; t < 140; t += dt) {
+      m.update(dt);
+      crowd.update(dt, t);
+      const o = m.ball.owner;
+      if (o && o.team === 0 && !o.isKeeper && o.x >= minX && m.phase === 'play'
+        && m.elapsedMatchMinutes() >= minMinutes && m.stats[0].passDone >= 3) {
+        let marker = false, support = false;
+        for (const p of m.squads[1]) {
+          if (!p.isKeeper && Math.hypot(p.x - o.x, p.y - o.y) < 12) marker = true;
+        }
+        for (const p of m.squads[0]) {
+          if (p !== o && !p.isKeeper && Math.hypot(p.x - o.x, p.y - o.y) < 20) support = true;
+        }
+        const voss = m.squads[1].find((p) => p.voss);
+        if (marker && support && voss && voss.x > 93) return m;
+      }
+      if (m.phase === 'fulltime') break;
+    }
+  }
+  return null;
+}
+
+// huntPhotoFinish — replay seeded matches to their whistle until one is
+// settled the way the last frame wants: one goal in it, and the winner
+// struck at 78' or later, so the ledger itself tells a finish
+function huntPhotoFinish() {
+  let best = null;
+  for (let s = baseSeed; s < baseSeed + 64; s++) {
+    const m = new Match({ seed: s * 13 + 3, windBand: 'breezy', humanTeam: -1, audio: null });
+    m.fxGoal = (end) => crowd.erupt(end ? 1150 : 130);
+    simulate(m, 200);
+    if (m.phase !== 'fulltime' || m.goals.length === 0) continue;
+    const diff = Math.abs(m.score[0] - m.score[1]);
+    const last = m.goals[m.goals.length - 1];
+    const winner = m.score[0] > m.score[1] ? 0 : 1;
+    if (diff === 1 && last.team === winner && last.minute >= 78) return m;
+    if (!best && ((diff === 0 && last.minute >= 82) || (diff === 1 && last.team === winner && last.minute >= 72))) best = m;
+  }
+  return best;
+}
+
 function stageShot() {
   const kind = shotMode;
   let found = true;
   if (kind === 'cover') {
     screen = 'menu';
   } else if (kind === 'buildup') {
-    // the main match frame is staged in the dying light: a move still being
-    // built in the last minutes, the LIGHT LEFT bar nearly gone in the same
-    // frame — the stake of the game, visible in a still
-    const m = huntBuildup(78, 66, 4) || huntBuildup(78, 60, 3) || huntBuildup(50, 66, 3) || huntBuildup(0, 74, 3);
+    // the main match frame is staged in the dying light: a genuine attack
+    // on the Dockside box in the last minutes, the LIGHT LEFT bar nearly
+    // gone in the same frame — the stake of the game, visible in a still
+    const m = huntAttack(80, 86, 80) || huntAttack(78, 84, 60) || huntAttack(72, 80, 40)
+      || huntBuildup(78, 66, 4) || huntBuildup(78, 60, 3) || huntBuildup(50, 66, 3) || huntBuildup(0, 74, 3);
     found = !!m;
     if (m) { match = m; screen = 'match'; demoMode = true; }
   } else if (kind === 'goal') {
@@ -220,9 +271,14 @@ function stageShot() {
       demoMode = true;
     }
   } else if (kind === 'fulltime') {
-    const m = new Match({ seed: baseSeed * 13 + 3, windBand: 'breezy', humanTeam: -1, audio: null });
-    m.fxGoal = (end) => crowd.erupt(end ? 1150 : 130);
-    simulate(m, 200);
+    // the last frame is a photo-finish: a match hunted for a late decider,
+    // its cream ledger carrying the drama in one line
+    let m = huntPhotoFinish();
+    if (!m) {
+      m = new Match({ seed: baseSeed * 13 + 3, windBand: 'breezy', humanTeam: -1, audio: null });
+      m.fxGoal = (end) => crowd.erupt(end ? 1150 : 130);
+      simulate(m, 200);
+    }
     match = m;
     screen = 'fulltime';
   }

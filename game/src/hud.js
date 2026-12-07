@@ -219,8 +219,28 @@ export function drawMenu(ctx, ui, view) {
   ctx.strokeStyle = INK.tealBind; ctx.lineWidth = 1.4;
   ctx.beginPath(); ctx.moveTo(800, 496); ctx.lineTo(1202, 496); ctx.stroke();
   text(ctx, 'FULL SIDES ON THE TEAM SHEET — PRESS PLAY, THEN READ THEM', 1001, 524, { size: 11.5, weight: 700, align: 'center', color: INK.tealDeep });
-  text(ctx, 'KEYS: WASD MOVE · J PASS · K THROUGH · HOLD L SHOOT · I LOB · SHIFT SPRINT', 640, 636, { size: 13, weight: 700, align: 'center', color: INK.cream });
-  text(ctx, 'ON IPAD: LEFT STICK TO MOVE, BUTTONS TO PASS, SHOOT AND LOB', 640, 658, { size: 12, align: 'center', color: 'rgba(246,240,226,0.8)' });
+  // the shape of the final, and the choice that waits at half time, on
+  // one cream strip under the two sheets: scale on the left, the three
+  // tactic cards as the priced choices they are on the right
+  paper(ctx, 36, 608, 1208, 86, 12);
+  text(ctx, 'THE SHAPE OF THE FINAL', 60, 638, { size: 13, weight: 700, color: INK.tealDeep });
+  text(ctx, '5v5 · TWO 45-SECOND HALVES · LIGHT LEFT IS THE CLOCK', 60, 664, { size: 13.5, weight: 700 });
+  text(ctx, 'YOUR HALF-TIME CARDS, PRICED →', 60, 686, { size: 11, weight: 700, color: INK.tealDeep });
+  const minis = [
+    ['PRESS HIGH', '+40% PRESSURE — LEGS PAY'],
+    ['HOLD SHAPE', '+15 STAMINA BACK, AT ONCE'],
+    ['ALL-OUT ATTACK', 'THE SHAPE THROWS FORWARD'],
+  ];
+  minis.forEach(([name, sub], i) => {
+    const x = 512 + i * 240;
+    ctx.fillStyle = INK.creamCard;
+    ctx.strokeStyle = INK.tealDeep; ctx.lineWidth = 1.8;
+    ctx.beginPath(); ctx.roundRect(x, 622, 224, 58, 9); ctx.fill(); ctx.stroke();
+    text(ctx, name, x + 112, 649, { size: 15, weight: 700, align: 'center' });
+    text(ctx, sub, x + 112, 669, { size: 10.5, weight: 700, align: 'center', color: INK.tealDeep });
+  });
+  text(ctx, 'KEYS: WASD MOVE · J PASS · K THROUGH · HOLD L SHOOT · I LOB · SHIFT SPRINT', 640, 712, { size: 13, weight: 700, align: 'center', color: INK.cream });
+  text(ctx, 'ON IPAD: LEFT STICK TO MOVE, BUTTONS TO PASS, SHOOT AND LOB', 640, 748, { size: 12, align: 'center', color: 'rgba(246,240,226,0.8)' });
 }
 
 // drawLineup — the team sheets, read before kick-off
@@ -316,7 +336,19 @@ export function drawFulltime(ctx, ui, match) {
   text(ctx, `${s[0]} — ${s[1]}`, 640, 196, { size: 52, weight: 700, align: 'center' });
   const verdict = s[0] > s[1] ? 'KESTREL GOLD TAKE THE ROOFTOP' : s[1] > s[0] ? 'DOCKSIDE TEAL TAKE THE ROOFTOP' : 'SHARED UNDER THE LIGHTS';
   text(ctx, verdict, 640, 228, { size: 17, weight: 700, align: 'center', color: INK.tealDeep });
+  // the photo-finish, named while the ledger is short enough to hold it:
+  // a game settled (or levelled) by a goal in the last of the light says
+  // so in one line, readable before any row of the ledger is read
+  const lastGoal = match.goals[match.goals.length - 1];
+  const margin = Math.abs(s[0] - s[1]);
+  const photo = lastGoal && match.goals.length <= 5 && margin <= 1 && lastGoal.minute >= 75
+    && (margin === 0 || lastGoal.team === (s[0] > s[1] ? 0 : 1));
   let y = 262;
+  if (photo) {
+    const verb = margin === 0 ? 'LEVELLED' : 'DECIDED';
+    text(ctx, `${verb} AT ${lastGoal.minute}' — No.${lastGoal.no} ${lastGoal.name}, IN THE LAST OF THE LIGHT`, 640, 254, { size: 14.5, weight: 700, align: 'center', color: INK.danger });
+    y += 26;
+  }
   if (match.goals.length === 0) {
     text(ctx, 'NO GOALS — THE KEEPERS OWNED THE NIGHT', 640, y, { size: 14.5, align: 'center' });
     y += 26;
