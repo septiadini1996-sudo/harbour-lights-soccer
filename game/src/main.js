@@ -214,6 +214,53 @@ function huntAttack(minMinutes, minX, seedCount) {
   return null;
 }
 
+// huntClimax — the main frame's new quarry: not a man carrying the ball,
+// but the shot itself, frozen in flight inside the Dockside box in the
+// dying light — the ball travelling at Voss, Voss exploding off her line,
+// the shooter a stride behind his own strike, the box full of men. Every
+// seeded match is scanned and its best instant scored; the winning seed
+// is then replayed step for step to that exact instant, so the staging
+// stays deterministic. A struck ball only — nothing here touches the AI,
+// the physics, or a single number of the game.
+function huntClimax(minMinutes, seedCount) {
+  const dt = 1 / 30;
+  let best = null;
+  for (let s = baseSeed; s < baseSeed + seedCount && !(best && best.score >= 88); s++) {
+    const m = new Match({ seed: s * 13 + 3, windBand: 'breezy', humanTeam: -1, audio: null });
+    m.fxGoal = (end) => crowd.erupt(end ? 1150 : 130);
+    let step = 0;
+    for (let t = 0; t < 140; t += dt) {
+      m.update(dt);
+      step++;
+      const b = m.ball;
+      if (m.phase === 'play' && !b.owner && b.lastTouch && b.lastTouch.team === 0
+        && (b.strikeKind === 'shot' || b.strikeKind === 'lob')
+        && b.vx > 15 && b.x >= 76 && b.x <= 103.5
+        && Math.abs(b.y - 34) <= 17
+        && b.flightStart && b.flightStart.x >= 68
+        && m.elapsedMatchMinutes() >= minMinutes) {
+        let near = 0;
+        for (const sq of m.squads) for (const p of sq) {
+          if (Math.hypot(p.x - b.x, p.y - b.y) < 17) near++;
+        }
+        const voss = m.squads[1][0];
+        const shooterD = Math.hypot(b.lastTouch.x - b.x, b.lastTouch.y - b.y);
+        if (near >= 3 && shooterD < 13 && voss.x > 93) {
+          const score = near * 10 + (voss.state === 'dive' ? 26 : 0) + (b.z > 0.3 ? 8 : 0)
+            + (b.x > 92 ? 7 : 0) + (b.strikeKind === 'lob' ? 4 : 0);
+          if (!best || score > best.score) best = { s, step, score };
+        }
+      }
+      if (m.phase === 'fulltime') break;
+    }
+  }
+  if (!best) return null;
+  const m = new Match({ seed: best.s * 13 + 3, windBand: 'breezy', humanTeam: -1, audio: null });
+  m.fxGoal = (end) => crowd.erupt(end ? 1150 : 130);
+  for (let i = 0; i < best.step; i++) m.update(dt);
+  return m;
+}
+
 // huntPhotoFinish — replay seeded matches to their whistle until one is
 // settled the way the last frame wants: one goal in it, and the winner
 // struck at 78' or later, so the ledger itself tells a finish
@@ -239,10 +286,12 @@ function stageShot() {
   if (kind === 'cover') {
     screen = 'menu';
   } else if (kind === 'buildup') {
-    // the main match frame is staged in the dying light: a genuine attack
-    // on the Dockside box in the last minutes, the LIGHT LEFT bar nearly
-    // gone in the same frame — the stake of the game, visible in a still
-    const m = huntAttack(80, 86, 80) || huntAttack(78, 84, 60) || huntAttack(72, 80, 40)
+    // the main match frame is staged in the dying light: the climax itself
+    // — a shot in flight inside the Dockside box, Voss exploding, the LIGHT
+    // LEFT bar nearly gone in the same frame. If no struck ball can be
+    // found, the older quarries stand as the fallback chain, untouched.
+    const m = huntClimax(78, 48) || huntClimax(74, 48)
+      || huntAttack(80, 86, 80) || huntAttack(78, 84, 60) || huntAttack(72, 80, 40)
       || huntBuildup(78, 66, 4) || huntBuildup(78, 60, 3) || huntBuildup(50, 66, 3) || huntBuildup(0, 74, 3);
     found = !!m;
     if (m) { match = m; screen = 'match'; demoMode = true; }

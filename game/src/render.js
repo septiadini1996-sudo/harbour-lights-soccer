@@ -3,7 +3,7 @@
 // a pool of light), then every shape was flattened to clean fields and firm
 // silhouettes so the frame still reads on the judge's contact sheet.
 
-import { INK, GOAL_Y, GOAL_HALF, PITCH_W, PITCH_H, TEAMS, clamp, lerp } from './config.js';
+import { INK, GOAL_Y, GOAL_HALF, PITCH_W, PITCH_H, TEAMS, BALL_DRAG, BALL_GRAVITY, clamp, lerp } from './config.js';
 
 const TOP_Y = 208, BOT_Y = 726;
 const TOP_L = 168, TOP_R = 1112, BOT_L = 64, BOT_R = 1216;
@@ -134,6 +134,84 @@ function drawStandShells(ctx, level) {
     ctx.strokeStyle = 'rgba(246,240,226,0.16)';
     ctx.lineWidth = 1.5;
     ctx.stroke();
+  }
+  // the harbour's dressing on the long stand: two hanging banners at its
+  // ends — deep teal cloth, cream binding, one gold star apiece — and a
+  // string of small pennants along its top edge in the two kits and cream.
+  // All of it hangs still and dark: the crowd in front of it is the life.
+  const cloth = mixHex('#0e2a30', '#061419', (1 - level) * 0.5);
+  for (const bx of [140, 1114]) {
+    ctx.fillStyle = cloth;
+    ctx.fillRect(bx, 94, 26, 66);
+    ctx.strokeStyle = 'rgba(246,240,226,0.5)';
+    ctx.lineWidth = 1.2;
+    ctx.strokeRect(bx, 94, 26, 66);
+    ctx.fillStyle = 'rgba(246,240,226,0.75)';
+    ctx.fillRect(bx + 3, 100, 20, 2);
+    ctx.fillRect(bx + 3, 152, 20, 2);
+    ctx.fillStyle = '#f2b234';
+    ctx.beginPath();   // a four-point harbour star
+    ctx.moveTo(bx + 13, 116); ctx.lineTo(bx + 16, 124); ctx.lineTo(bx + 24, 127); ctx.lineTo(bx + 16, 130);
+    ctx.lineTo(bx + 13, 138); ctx.lineTo(bx + 10, 130); ctx.lineTo(bx + 2, 127); ctx.lineTo(bx + 10, 124);
+    ctx.closePath(); ctx.fill();
+  }
+  ctx.strokeStyle = 'rgba(246,240,226,0.35)';
+  ctx.lineWidth = 1;
+  ctx.beginPath();
+  ctx.moveTo(150, 84);
+  ctx.quadraticCurveTo(640, 98, 1130, 84);
+  ctx.stroke();
+  const pennants = ['#f2b234', '#2ec4b6', '#f6f0e2'];
+  ctx.globalAlpha = 0.5 + 0.4 * level;
+  for (let i = 0; i < 22; i++) {
+    const t = i / 21;
+    const px = 150 + t * 980;
+    const py = 84 + Math.sin(t * Math.PI) * 14 * (1 - Math.abs(t - 0.5) * 0.4);
+    ctx.fillStyle = pennants[i % 3];
+    poly(ctx, [[px, py], [px + 11, py + 1.5], [px + 5, py + 12]], pennants[i % 3]);
+  }
+  ctx.globalAlpha = 1;
+}
+
+// drawDeckDressing — the roof's working clutter at the pitch's feet: crate
+// stacks and rope coils beside the bottom corners, a dock lamp on a short
+// post at each end of the slab. Silhouette and rim light only — quiet
+// things that make the roof a place without ever raising their voice.
+function drawDeckDressing(ctx, level) {
+  const d = 1 - level;
+  const body = mixHex('#0a161d', '#04090c', d * 0.5);
+  const rim = `rgba(110,165,180,${(0.28 * (0.5 + 0.5 * level)).toFixed(3)})`;
+  for (const flip of [0, 1]) {
+    const x0 = flip ? 1258 : 22;         // the stack's outer edge
+    // two crates, one astride the other, at the slab's bottom corner
+    ctx.fillStyle = body;
+    ctx.fillRect(flip ? x0 - 40 : x0, 738, 40, 30);
+    ctx.fillRect(flip ? x0 - 31 : x0 + 5, 716, 30, 22);
+    ctx.fillStyle = rim;
+    ctx.fillRect(flip ? x0 - 40 : x0, 738, 40, 1.6);
+    ctx.fillRect(flip ? x0 - 31 : x0 + 5, 716, 30, 1.6);
+    ctx.strokeStyle = 'rgba(246,240,226,0.10)';
+    ctx.lineWidth = 1;
+    ctx.strokeRect(flip ? x0 - 40 : x0, 738, 40, 30);
+    // a coil of mooring rope on the slab in front of the pitch's edge
+    const cx = flip ? 1150 : 130, cy = 754;
+    ctx.strokeStyle = mixHex('#6d5836', '#2c2113', d * 0.55);
+    for (const r of [13, 9, 5.5]) {
+      ctx.lineWidth = 2.4;
+      ctx.beginPath(); ctx.ellipse(cx, cy, r + 5, r * 0.42 + 2, 0, 0, Math.PI * 2); ctx.stroke();
+    }
+    // a dock lamp on a short post, its small warm eye open all night
+    const lx = flip ? 1196 : 84;
+    ctx.strokeStyle = '#0a151b';
+    ctx.lineWidth = 3;
+    ctx.beginPath(); ctx.moveTo(lx, 768); ctx.lineTo(lx, 748); ctx.stroke();
+    const glow = ctx.createRadialGradient(lx, 745, 1, lx, 745, 17);
+    glow.addColorStop(0, `rgba(255,238,196,${(0.5 * (0.45 + 0.55 * level)).toFixed(3)})`);
+    glow.addColorStop(1, 'rgba(255,238,196,0)');
+    ctx.fillStyle = glow;
+    ctx.beginPath(); ctx.arc(lx, 745, 17, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = INK.flood;
+    ctx.beginPath(); ctx.arc(lx, 745, 2.6, 0, Math.PI * 2); ctx.fill();
   }
 }
 
@@ -297,7 +375,7 @@ export function drawPlayerFigure(ctx, sx, sy, s, opt) {
   ctx.save();
   ctx.translate(sx, sy);
   if (dive) { ctx.rotate(dive * 0.9); ctx.translate(6 * dive, -3); }
-  const bounce = celebrate ? Math.abs(Math.sin(time * 7)) * -5 : 0;
+  const bounce = celebrate ? Math.abs(Math.sin(time * 7)) * -9.5 : 0;
   ctx.translate(0, bounce);
   // ground shadow
   ctx.fillStyle = 'rgba(4,12,10,0.35)';
@@ -346,21 +424,31 @@ export function drawPlayerFigure(ctx, sx, sy, s, opt) {
   ctx.fillRect(5.2 * s, -21 * s, 1.2 * s, 10.4 * s);
   ctx.fillRect(-6.4 * s, -10.5 * s, 1.3 * s, 4.6 * s);
   ctx.fillRect(5.1 * s, -10.5 * s, 1.3 * s, 4.6 * s);
-  // arms; a captain's band rides the left one, a keeper's gloves end both
+  // arms; a captain's band rides the left one, a keeper's gloves end both.
+  // A scorer celebrates with both arms thrown up — the gesture reads even
+  // in a frozen frame, where a bounce alone would not
+  const armsUp = celebrate && !keeper;
   ctx.strokeStyle = shirt;
   ctx.lineWidth = 3 * s;
   ctx.beginPath();
-  ctx.moveTo(-6 * s, -19 * s); ctx.lineTo(-9.4 * s, -11 * s);
-  ctx.moveTo(6 * s, -19 * s); ctx.lineTo(9.4 * s, -11 * s);
+  if (armsUp) {
+    ctx.moveTo(-6 * s, -19 * s); ctx.lineTo(-11 * s, -27.5 * s);
+    ctx.moveTo(6 * s, -19 * s); ctx.lineTo(11 * s, -27.5 * s);
+  } else {
+    ctx.moveTo(-6 * s, -19 * s); ctx.lineTo(-9.4 * s, -11 * s);
+    ctx.moveTo(6 * s, -19 * s); ctx.lineTo(9.4 * s, -11 * s);
+  }
   ctx.stroke();
   if (opt.captain) {
-    // the band crosses the left arm whole: gold, with a cream heart-line
+    // the band crosses the left arm whole: gold, with a cream heart-line —
+    // and it rides the arm up when the arm goes up
+    const band = armsUp ? [[-8.8, -23.9], [-6.9, -21.2]] : [[-9.9, -13.7], [-5.9, -15.5]];
     ctx.strokeStyle = '#f2b234';
     ctx.lineWidth = 3.4 * s;
-    ctx.beginPath(); ctx.moveTo(-9.9 * s, -13.7 * s); ctx.lineTo(-5.9 * s, -15.5 * s); ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(band[0][0] * s, band[0][1] * s); ctx.lineTo(band[1][0] * s, band[1][1] * s); ctx.stroke();
     ctx.strokeStyle = '#f6f0e2';
     ctx.lineWidth = 1.1 * s;
-    ctx.beginPath(); ctx.moveTo(-9.9 * s, -13.7 * s); ctx.lineTo(-5.9 * s, -15.5 * s); ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(band[0][0] * s, band[0][1] * s); ctx.lineTo(band[1][0] * s, band[1][1] * s); ctx.stroke();
   }
   if (keeper) {
     ctx.fillStyle = '#f6f0e2';
@@ -414,6 +502,37 @@ export function drawPlayerFigure(ctx, sx, sy, s, opt) {
 const SKINS = ['#e8b98d', '#c6885a', '#8a5a34', '#f0c8a0', '#6e4525'];
 const HAIRS = ['#191410', '#2e1d10', '#4a3220', '#0f0f12', '#5d4a2a'];
 
+// drawBallTrail — a struck ball in the air leaves a dotted arc behind it,
+// so a frozen frame still shows where the shot is going. The arc is rebuilt
+// from the ball's own physics run backwards (drag and gravity undone step
+// by step, the wind's bend politely ignored), which means it works in a
+// staged, frozen frame exactly as it does in live play — no history needed.
+function drawBallTrail(ctx, ball) {
+  if (ball.owner || ball.z <= 0.04) return;
+  if (ball.strikeKind !== 'shot' && ball.strikeKind !== 'lob') return;
+  const h = 1 / 45;
+  const dragInv = Math.exp(BALL_DRAG * h);
+  let { x, y, z, vx, vy, vz } = ball;
+  const pts = [];
+  for (let i = 0; i < 12; i++) {
+    const px = x - vx * h, py = y - vy * h, pz = z - vz * h;
+    if (pz < -0.02) break;
+    if (ball.flightStart && (px - ball.flightStart.x) * vx + (py - ball.flightStart.y) * vy < -4) break;
+    pts.push([px, py, Math.max(0, pz)]);
+    x = px; y = py; z = Math.max(0, pz);
+    vx *= dragInv; vy *= dragInv; vz += BALL_GRAVITY * h;
+  }
+  for (let i = pts.length - 1; i >= 0; i--) {   // oldest first, newest last
+    const [px, py, pz] = pts[i];
+    const pr = project(px, py);
+    const recency = 1 - i / Math.max(1, pts.length);
+    ctx.fillStyle = `rgba(247,242,223,${(0.07 + 0.30 * recency).toFixed(3)})`;
+    ctx.beginPath();
+    ctx.arc(pr.x, pr.y - pz * 8.4 * pr.s - 3, 1.1 + 2.0 * recency, 0, Math.PI * 2);
+    ctx.fill();
+  }
+}
+
 // drawPlayersAndBall — everyone on the pitch, far men first, then the ball
 export function drawPlayersAndBall(ctx, match, time) {
   const all = [];
@@ -436,6 +555,14 @@ export function drawPlayersAndBall(ctx, match, time) {
       ctx.strokeStyle = 'rgba(246,240,226,0.55)';
       ctx.lineWidth = 1.8;
       ctx.beginPath(); ctx.ellipse(pr.x, pr.y + 2, 14.5 * pr.s, 5.6 * pr.s, 0, 0, Math.PI * 2); ctx.stroke();
+    }
+    // the man on the ball gets a ring in his own colours, breathing a
+    // little, so a still frame says who holds it before anything is read
+    if (match.ball.owner === p && !p.isKeeper && !isActive) {
+      const pulse = 1 + Math.sin(time * 3) * 0.04;
+      ctx.strokeStyle = p.team === 0 ? 'rgba(242,178,52,0.85)' : 'rgba(46,196,182,0.85)';
+      ctx.lineWidth = 1.8;
+      ctx.beginPath(); ctx.ellipse(pr.x, pr.y + 2, 14.5 * pr.s * pulse, 5.6 * pr.s * pulse, 0, 0, Math.PI * 2); ctx.stroke();
     }
     // figures render a touch larger than in v1.1 — a render scale only;
     // every logical number (speed, reach, stamina) is untouched
@@ -463,6 +590,7 @@ export function drawPlayersAndBall(ctx, match, time) {
   }
   // the ball: its ground shadow stays home while the ball itself climbs
   const ball = match.ball;
+  drawBallTrail(ctx, ball);
   const ground = project(ball.x, ball.y);
   const air = Math.max(0, ball.z);
   ctx.fillStyle = 'rgba(4,12,10,0.4)';
@@ -507,6 +635,7 @@ export function drawScene(ctx, match, crowd, time) {
   ctx.fillStyle = mixHex('#0c1a20', '#04090c', (1 - level) * 0.55);
   ctx.fillRect(0, 742, 1280, 58);
   drawPitch(ctx, match, time, level);
+  drawDeckDressing(ctx, level);
   if (level < 0.999) {
     // the dusk veil: everything beyond the pools sinks a little further
     const dk = 1 - level;

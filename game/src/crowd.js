@@ -70,11 +70,11 @@ export class Crowd {
 
   // liftOf — how high one dot bounces: its idle sway, or the passing wave front
   liftOf(dot) {
-    let lift = Math.sin(this.time * 1.7 + dot.phase) * 1.6;
+    let lift = Math.sin(this.time * 1.7 + dot.phase) * 2.4;
     if (this.waveT >= 0) {
       const front = (this.waveT / 2.6) * 1500 - 120;   // the wave rolls left to right, twice over
       const d = Math.abs(dot.x - (front % 1400));
-      if (d < 90) lift -= Math.sin((1 - d / 90) * Math.PI * 0.5) * 14;
+      if (d < 90) lift -= Math.sin((1 - d / 90) * Math.PI * 0.5) * 17;
     }
     return lift;
   }
