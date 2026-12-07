@@ -261,11 +261,167 @@ function huntClimax(minMinutes, seedCount) {
   return m;
 }
 
+// huntSameMatchClimax — the second frame's quarry in the tenth round:
+// not any match's best strike, but the photo-finish match's own — the
+// decider's flight itself, frozen over the box it won. The replay runs
+// huntClimax's own scoring over the one seed, gated to the dying light
+// (74' on, so the LIGHT LEFT bar is nearly gone in the frame), and the
+// winning instant is replayed step for step, the way huntClimax does
+// it. The gold hunt has already proven this match holds a lob over a
+// diving Voss at 70 or more; if that proof ever fails to reproduce,
+// null sends the frame back to the old chain untouched.
+function huntSameMatchClimax() {
+  const pf = findGoldPhotoFinish();
+  if (!pf) return null;
+  const dt = 1 / 30;
+  const scan = new Match({ seed: pf.s * 13 + 3, windBand: 'breezy', humanTeam: -1, audio: null });
+  scan.fxGoal = (end) => crowd.erupt(end ? 1150 : 130);
+  let best = null, step = 0;
+  for (let t = 0; t < 140; t += dt) {
+    scan.update(dt);
+    step++;
+    const b = scan.ball;
+    if (scan.phase === 'play' && !b.owner && b.lastTouch && b.lastTouch.team === 0
+      && (b.strikeKind === 'shot' || b.strikeKind === 'lob')
+      && b.vx > 15 && b.x >= 76 && b.x <= 103.5
+      && Math.abs(b.y - 34) <= 17
+      && b.flightStart && b.flightStart.x >= 68
+      && scan.elapsedMatchMinutes() >= 74) {
+      let near = 0;
+      for (const sq of scan.squads) for (const p of sq) {
+        if (Math.hypot(p.x - b.x, p.y - b.y) < 17) near++;
+      }
+      const voss = scan.squads[1][0];
+      const shooterD = Math.hypot(b.lastTouch.x - b.x, b.lastTouch.y - b.y);
+      if (near >= 3 && shooterD < 13 && voss.x > 93) {
+        const score = near * 10 + (voss.state === 'dive' ? 26 : 0) + (b.z > 0.3 ? 8 : 0)
+          + (b.x > 92 ? 7 : 0) + (b.strikeKind === 'lob' ? 4 : 0);
+        if (!best || score > best.score) best = { step, score };
+      }
+    }
+    if (scan.phase === 'fulltime') break;
+  }
+  if (!best) return null;
+  const m = new Match({ seed: pf.s * 13 + 3, windBand: 'breezy', humanTeam: -1, audio: null });
+  m.fxGoal = (end) => crowd.erupt(end ? 1150 : 130);
+  for (let i = 0; i < best.step; i++) m.update(dt);
+  return m;
+}
+
+// measureDecider — one tracked replay of a seeded match, gathering the
+// two things the gold hunt below judges it by: the pack around the LAST
+// goal's scorer at the celebration's captured step (the densest-step
+// rule the goal frame itself uses — most mates inside fifteen, the
+// card window preferred on a tie), and the match's best struck-ball
+// climax under huntClimax's own scoring, gated to the dying light
+// (74' on). The match never reads the crowd, so the replay needs none.
+function measureDecider(seed) {
+  const dt = 1 / 30;
+  const m = new Match({ seed, windBand: 'breezy', humanTeam: -1, audio: null });
+  let goalIdx = 0, bestKey = -1, firstBest = null, firstBestInWindow = null;
+  let climax = null;
+  for (let t = 0; t < 140; t += dt) {
+    m.update(dt);
+    if (m.phase === 'goal' && m.goals.length > 0) {
+      if (m.goals.length !== goalIdx) { goalIdx = m.goals.length; bestKey = -1; firstBest = null; firstBestInWindow = null; }
+      const g = m.goals[m.goals.length - 1];
+      const scorer = m.squads[g.team].find((p) => p.no === g.no);
+      if (scorer) {
+        let mates = 0, mates12 = 0, all = 0;
+        for (const sq of m.squads) for (const p of sq) {
+          if (p === scorer) continue;
+          const d = Math.hypot(p.x - scorer.x, p.y - scorer.y);
+          if (d <= 15) { all++; if (p.team === g.team) { mates++; if (d <= 12) mates12++; } }
+        }
+        const key = mates * 100 + all;
+        const rec = { mates, mates12, all };
+        const inWindow = m.phaseT > 0.9 && m.phaseT < 1.5;
+        if (key > bestKey) { bestKey = key; firstBest = rec; firstBestInWindow = inWindow ? rec : null; }
+        else if (key === bestKey && inWindow && !firstBestInWindow) firstBestInWindow = rec;
+      }
+    }
+    const b = m.ball;
+    if (m.phase === 'play' && !b.owner && b.lastTouch && b.lastTouch.team === 0
+      && (b.strikeKind === 'shot' || b.strikeKind === 'lob')
+      && b.vx > 15 && b.x >= 76 && b.x <= 103.5
+      && Math.abs(b.y - 34) <= 17
+      && b.flightStart && b.flightStart.x >= 68
+      && m.elapsedMatchMinutes() >= 74) {
+      let near = 0;
+      for (const sq of m.squads) for (const p of sq) {
+        if (Math.hypot(p.x - b.x, p.y - b.y) < 17) near++;
+      }
+      const voss = m.squads[1][0];
+      const shooterD = Math.hypot(b.lastTouch.x - b.x, b.lastTouch.y - b.y);
+      if (near >= 3 && shooterD < 13 && voss.x > 93) {
+        const score = near * 10 + (voss.state === 'dive' ? 26 : 0) + (b.z > 0.3 ? 8 : 0)
+          + (b.x > 92 ? 7 : 0) + (b.strikeKind === 'lob' ? 4 : 0);
+        if (!climax || score > climax.score) {
+          climax = { score, kind: b.strikeKind, vossState: voss.state, minute: m.elapsedMatchMinutes(), z: b.z, x: b.x };
+        }
+      }
+    }
+    if (m.phase === 'fulltime') break;
+  }
+  return { cap: firstBestInWindow ?? firstBest, climax };
+}
+
+// findGoldPhotoFinish — the tenth round's hunt, on the mended engine.
+// v1.9's keeper fix killed the old Mercer photo-finish (it had been
+// born of the freeze) and the frames fell to the opponent's story:
+// Dockside's 2–1, Murren's decider, a driven climax with no lob in it.
+// This hunt asks the healthy game for Gold's own finish, and asks hard:
+// Gold win by the one goal; the decider Gold's, struck at 80'–88' so
+// its celebration is caught while a little light still reads (the 88'
+// staging of v1.4 was measured near-black and moved for it); both
+// sides on the ledger, so the finish is a comeback or an exchange and
+// not a single strike in a silent game; the decider's celebration
+// packing at least three mates inside fifteen and two inside twelve
+// at its captured step — the pack v1.8's mandate first made, at the
+// numbers v1.8 itself caught; and the same match holding a climax for
+// the second frame: a lob over Voss, huntClimax-scored at 70 or more,
+// Voss diving at the captured instant. Twelve hundred seeded matches
+// are scanned in order, two passes to a seed — a plain replay first,
+// the tracked measurement only for the few whose ledger already fits.
+// The catch, first in the scan that clears every bar: seed 1021 —
+// Dockside strike first (Murren 18'), Mercer levels (26') and wins it
+// at 82' with the very lob the second frame freezes (in flight at
+// 81.3', z 2.58 at the captured step of a flight that peaks at 3.21,
+// Voss diving beneath it), the celebration caught at LIGHT LEFT 08:19
+// with three mates inside fifteen and two inside twelve, the ledger
+// reading DECIDED AT 82' — No.9 KIAN MERCER over DENIED BY VOSS ×2.
+// Relaxed tiers are kept in the scan (an 80'+ decider in a one-goal
+// game, then any decider from 75') and the old hunt stands behind
+// them all, so a scan that finds nothing changes nothing.
+function findGoldPhotoFinish() {
+  let tier2 = null, tier3 = null;
+  for (let s = baseSeed; s < baseSeed + 1200; s++) {
+    const m = new Match({ seed: s * 13 + 3, windBand: 'breezy', humanTeam: -1, audio: null });
+    m.fxGoal = (end) => crowd.erupt(end ? 1150 : 130);
+    simulate(m, 200);
+    if (m.phase !== 'fulltime' || m.goals.length === 0) continue;
+    const diff = m.score[0] - m.score[1];
+    const last = m.goals[m.goals.length - 1];
+    if (diff !== 1 || last.team !== 0 || last.minute < 75 || last.minute > 88) continue;
+    const { cap, climax } = measureDecider(s * 13 + 3);
+    if (!cap || cap.mates < 3 || cap.mates12 < 2) continue;
+    if (!climax || climax.kind !== 'lob' || climax.score < 70 || climax.vossState !== 'dive') continue;
+    if (last.minute >= 80 && m.score[1] >= 1) return { s, match: m };
+    if (last.minute >= 80 && !tier2) tier2 = { s, match: m };
+    if (!tier3) tier3 = { s, match: m };
+  }
+  return tier2 ?? tier3 ?? null;
+}
+
 // findPhotoFinish — replay seeded matches to their whistle until one is
 // settled the way the last frame wants: one goal in it, and the winner
 // struck at 78' or later, so the ledger itself tells a finish. The seed
 // travels with the match, because the goal frame hunts in the same game.
+// (v1.10: Gold's own photo-finish is hunted first — see above — and
+// this scan stands as the fallback it always was.)
 function findPhotoFinish() {
+  const gold = findGoldPhotoFinish();
+  if (gold) return gold;
   let best = null;
   for (let s = baseSeed; s < baseSeed + 64; s++) {
     const m = new Match({ seed: s * 13 + 3, windBand: 'breezy', humanTeam: -1, audio: null });
@@ -421,7 +577,11 @@ function stageShot() {
     // (A denser crowd was hunted for this frame once — six men within
     // twenty units — and the only such moment in three hundred matches
     // cost the dive, the depth and the scoreline, so it was refused.)
-    const m = huntClimax(78, 48) || huntClimax(74, 48)
+    // (v1.10: the climax is first hunted in the photo-finish match
+    // itself — the decider's own flight — and the old chain stands
+    // behind it, untouched, for any scan that comes back empty.)
+    const m = huntSameMatchClimax()
+      || huntClimax(78, 48) || huntClimax(74, 48)
       || huntAttack(80, 86, 80) || huntAttack(78, 84, 60) || huntAttack(72, 80, 40)
       || huntBuildup(78, 66, 4) || huntBuildup(78, 60, 3) || huntBuildup(50, 66, 3) || huntBuildup(0, 74, 3);
     found = !!m;
@@ -432,6 +592,10 @@ function stageShot() {
     // same Mercer hat-trick, caught while a little more light remains),
     // behind it the 88' decider, then a Mercer goal, then any Gold goal,
     // then the old hunt
+    // (v1.10: the photo-finish is Gold's again — the hunt above finds
+    // the 82' decider of a 2–1 comeback, and the first quarry below is
+    // that very goal: Mercer, No.9, inside its 78'–84' window, caught
+    // at LIGHT LEFT 08:19 with the pack the mandate gathers)
     const gm = huntEarlierDecider() || huntDecider() || huntGoldGoal(9, 48) || huntGoldGoal(null, 24);
     found = !!gm;
     if (gm) { match = gm; screen = 'match'; demoMode = true; }
