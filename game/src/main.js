@@ -297,6 +297,11 @@ function findPhotoFinish() {
 // his mates hold the shape he scored from — so no capture step can
 // stage what the match itself never does. The Mercer pair stays,
 // exactly as staged, and this note is the hunt's whole catch.
+// (v1.8 addendum: Cio then opened the one behaviour this hunt needed —
+// the celebration itself now gathers, the scorer's nearest mates
+// running in to join him — so the pack the scan below measures is a
+// real one the match makes. The hunt above stays refused on its own
+// terms: it asked other matches for what this match now does itself.)
 
 function huntPhotoFinish() {
   const found = findPhotoFinish();
@@ -337,7 +342,10 @@ function huntDecider() {
 // to Mercer, team-mates first, every shirt counted inside fifteen
 // units. On a tie the established card window (phaseT 0.9–1.5, the
 // card fully up and the wave under way) keeps the moment, so a level
-// scan changes nothing it does not improve.
+// scan changes nothing it does not improve. Since v1.8 the pack is
+// real: the celebration itself gathers under Cio's mandate, the
+// scorer's mates running in to him, so the densest step is the peak
+// of a genuine huddle and not the accident it was hunted as before.
 function huntEarlierDecider() {
   const pf = findPhotoFinish();
   if (!pf) return null;
@@ -487,6 +495,32 @@ function runSelftest() {
   add('a lob climbs past z 3.0', m.peakByKind.lob > 3.0, `peak lob z=${m.peakByKind.lob.toFixed(2)}`);
   add('a goal sets the crowd wave off', m.goals.length > 0 && eruptions === m.goals.length, `goals=${m.goals.length} eruptions=${eruptions}`);
   add('keepers make saves', m.stats[0].saves + m.stats[1].saves > 0, `saves=${m.stats[0].saves}+${m.stats[1].saves} voss=${m.vossSaves}`);
+
+  // the celebration gathers (the behaviour Cio's v1.8 mandate opened):
+  // when a goal goes in, the scorer's nearest mates run in and join him
+  // — by the peak of the window at least two of them stand within
+  // twelve units of the man who scored
+  const gm = new Match({ seed: 7, windBand: 'breezy', humanTeam: -1, audio: null });
+  let peakMates = 0, peakScorer = 'none';
+  {
+    const dt = 1 / 30;
+    for (let t = 0; t < 200; t += dt) {
+      gm.update(dt);
+      if (gm.phase === 'goal' && gm.goals.length) {
+        const g = gm.goals[gm.goals.length - 1];
+        const scorer = gm.squads[g.team].find((p) => p.no === g.no);
+        if (scorer) {
+          let n = 0;
+          for (const p of gm.squads[g.team]) {
+            if (p !== scorer && Math.hypot(p.x - scorer.x, p.y - scorer.y) <= 12) n++;
+          }
+          if (n > peakMates) { peakMates = n; peakScorer = `No.${g.no} ${g.name}`; }
+        }
+      }
+      if (gm.phase === 'fulltime') break;
+    }
+  }
+  add('the celebration gathers around the scorer', peakMates >= 2, `peak ${peakMates} mates within 12 of ${peakScorer}`);
 
   // the wind, isolated: the same lob struck with and without a gusty crosswind
   const flight = (withWind) => {

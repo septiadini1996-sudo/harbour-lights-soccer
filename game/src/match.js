@@ -37,6 +37,8 @@ export class Match {
     this.clockSec = 0;
     this.phase = 'play';            // play | goal | halftime | decision | fulltime
     this.phaseT = 0;
+    this.lastScorer = null;         // the man idleWorld gathers his mates around
+    this.celebrants = null;         // Map of mate -> gathering spot, goal window only
     this.pendingDecision = null;    // {team, reason} while a tactic card is up
     this.decisionUsed = [false, false]; // the running-on-empty card, once a half each
     this.callout = null;            // {title, sub, t, ttl}
@@ -61,6 +63,7 @@ export class Match {
     if (this.humanTeam === team) this.activePlayer = taker;
     this.phase = 'play';
     this.phaseT = 0;
+    this.celebrants = null;
   }
 
   elapsedMatchMinutes() { return (this.half - 1) * HALF_SECONDS + this.clockSec; }
@@ -263,10 +266,24 @@ export class Match {
     }
   }
 
-  // idleWorld — during pauses the men keep their feet moving and the ball rests
+  // idleWorld — during pauses the men keep their feet moving and the ball
+  // rests. In the goal window the scorer's called-in mates run to their
+  // spots beside him and join the celebration when they arrive; every
+  // other pause, and every other man, is exactly as it always was.
   idleWorld(dt) {
+    const gather = this.phase === 'goal' && this.celebrants && this.lastScorer;
     for (const squad of this.squads) for (const p of squad) {
       if (p.state === 'celebrate') { p.runPhase += dt * 9; continue; }
+      const spot = gather ? this.celebrants.get(p) : null;
+      if (spot) {
+        p.state = 'run';
+        const left = p.moveToward(spot.x, spot.y, dt, 1);
+        if (left <= 1.4) {
+          p.state = 'celebrate';
+          p.face = Math.atan2(this.lastScorer.y - p.y, this.lastScorer.x - p.x);
+        }
+        continue;
+      }
       p.state = 'idle';
     }
     if (this.ball.owner) this.ball.update(dt, null);
@@ -404,6 +421,23 @@ export class Match {
     this.goals.push({ minute, no: scorer.no, name: scorer.name, team: scoringTeam });
     scorer.goals++;
     scorer.state = 'celebrate';
+    this.lastScorer = scorer;
+    // the celebration gathers (the one behaviour Cio's v1.8 mandate
+    // opened): the scorer's three nearest team-mates are called in to a
+    // loose arc of spots around him, on the side each man runs in from,
+    // and idleWorld runs them in while the window lasts. Opponents, the
+    // keepers and the far men hold their places, exactly as before, and
+    // the kickoff that ends the window resets every man home as always
+    // — nothing here can touch the match that follows.
+    this.celebrants = new Map();
+    const mates = this.squads[scoringTeam]
+      .filter((p) => p !== scorer && !p.isKeeper)
+      .sort((a, b) => dist(a.x, a.y, scorer.x, scorer.y) - dist(b.x, b.y, scorer.x, scorer.y))
+      .slice(0, 3);
+    for (const p of mates) {
+      const ang = Math.atan2(p.y - scorer.y, p.x - scorer.x);
+      this.celebrants.set(p, { x: scorer.x + Math.cos(ang) * 4.6, y: scorer.y + Math.sin(ang) * 4.6 });
+    }
     this.lastScorerTeam = scoringTeam;
     this.phase = 'goal';
     this.phaseT = 2.6;
