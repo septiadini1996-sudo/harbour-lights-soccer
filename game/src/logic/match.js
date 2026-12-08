@@ -1,7 +1,6 @@
-// match.js — the match itself: the clock that is also the light, two
-// halves, kick-offs, the stats ledger, and the tactic cards that stop
-// play twice a game and change real numbers when they are played.
-// The world's tick lives beside it in matchStep.js.
+// match.js — the match itself: the clock that is also the light,
+// halves, kick-offs, the stats ledger, the tactic cards. The tick
+// lives beside it in matchStep.js.
 
 import { Ball } from './ball.js';
 import { HarbourWind } from '../engine/wind.js';
@@ -18,10 +17,8 @@ function emptyStats() {
   return { passTry: 0, passDone: 0, passDist: 0, shots: 0, saves: 0, possT: 0 };
 }
 
-// one side's golden-triangle state: the distinct men who have struck
-// a pass in the chain and the points the ball was RECEIVED at (v1.18:
-// reception points, at the receiver's feet), the seconds the lit
-// triangle still burns, its three points, and the afterglow.
+// one side's golden-triangle state: the distinct passers, the
+// points the ball was RECEIVED at (v1.18), the burn, the afterglow
 function freshTriangle() {
   return { chain: 0, points: [], passers: [], lit: 0, verts: null, afterglow: 0, litCount: 0 };
 }
@@ -86,10 +83,8 @@ export class Match {
 
   resetTriangles() { this.resetTriangle(0); this.resetTriangle(1); }
 
-  // notePassCompleted — one more link: the pass landed with the man
-  // it was aimed at; `at` is the ball's ground point at his feet.
-  // The chain counts DISTINCT passers — a one-two is a wall pass,
-  // not a triangle; the third point has to be a third man.
+  // notePassCompleted — one more link. The chain counts DISTINCT
+  // passers: a one-two is a wall pass, not a triangle
   notePassCompleted(team, at, passer) {
     const t = this.tri[team];
     if (passer && !t.passers.includes(passer)) {
@@ -138,12 +133,8 @@ export class Match {
     return { frac: left / 90, text: `${String(mm).padStart(2, '0')}:${String(ss).padStart(2, '0')}` };
   }
 
-  // lightLevel — the floodlights' strength, from the same clock: full
-  // through the first half, then a long smooth fall as the ferry's
-  // light runs out. v1.17: the fall lands just under a half, not a
-  // quarter — at a quarter the second half read as gloom at the
-  // judge's size. The arc's shape is untouched; floor and steepness
-  // moved, nothing else.
+  // lightLevel — full through the first half, then a long smooth
+  // fall. v1.17: the fall lands just under a half, not a quarter
   lightLevel() {
     const frac = this.lightLeft().frac;
     if (frac >= 0.5) return 1;
@@ -251,8 +242,6 @@ export class Match {
   }
 
   // ---- the world's tick (matchStep.js) ---------------------------------
-  // one line each: the step functions take the match as their first
-  // argument, so the class keeps its shape and the tick keeps its own file.
   update(dt) { updateMatch(this, dt); }
   idleWorld(dt) { idleWorld(this, dt); }
   afterBall(dt) { afterBall(this, dt); }

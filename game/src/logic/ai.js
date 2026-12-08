@@ -1,6 +1,5 @@
-// ai.js — the football brain both teams share: build-up triangles when they
-// hold the ball, a presser and a lane-cover when they do not, and a keeper who
-// reads the ball a fifth of a second late — Maren Voss waits, then explodes.
+// ai.js — the football brain both teams share, and a keeper who
+// reads the ball a fifth of a second late: Voss waits, then explodes.
 
 import {
   GOAL_Y, PITCH_W, PITCH_H, PASS_SPEED, THROUGH_SPEED, SHOT_PEAK_Z, LOB_PEAK_Z,
@@ -186,16 +185,15 @@ function runKeeper(match, keeper, dt) {
 
   const gx = ownGoalXOf(keeper.team);
   const dir = dirOf(keeper.team);
-  // she sweeps: the farther the ball, the farther she strays off her line —
-  // and a keeper caught out there is a keeper who can be lobbed
+  // she sweeps: the farther the ball, the farther she strays — and
+  // a keeper caught out there is a keeper who can be lobbed
   const arcX = gx + dir * (3.4 + clamp(dist(seen.x, seen.y, gx, GOAL_Y) / PITCH_W, 0, 1) * 6);
   const targetY = clamp(GOAL_Y + (seen.y - GOAL_Y) * 0.74, GOAL_Y - 8.5, GOAL_Y + 8.5);
   keeper.state = 'run';
   keeper.moveToward(arcX, targetY, dt, 1);
 
-  // the explosion: a struck ball on its way in, close enough to reach by
-  // diving — judged on what she saw 0.22 s ago, never on the ball itself:
-  // she never moves first, so a close, early finish can still beat her
+  // the explosion: judged on what she saw 0.22 s ago, never on the
+  // ball itself — she never moves first
   const seenVx = seen.vx ?? 0, seenVy = seen.vy ?? 0;
   const comingIn = seen.owner === null && Math.sign(seenVx) === -dir && Math.hypot(seenVx, seenVy) > 18;
   if (comingIn) {
@@ -226,9 +224,8 @@ function runAIPlayer(match, p, dt) {
     return;
   }
 
-  // a keeper holds the ball: nobody hunts what is already in her
-  // hands — both sides fall back to their plain stations until she
-  // throws (the crowd Cio watched gather on a held ball, 8 Dec)
+  // a keeper holds the ball: nobody hunts it — both sides fall back
+  // to their plain stations until she throws (Cio's bug, 8 Dec)
   if (ball.owner && ball.owner.isKeeper) {
     const [sx, sy] = supportSpot(match, p, true);
     p.state = dist(p.x, p.y, sx, sy) > 4 ? 'run' : 'idle';
@@ -288,8 +285,7 @@ function runAIPlayer(match, p, dt) {
   p.moveToward(sx, sy, dt, 0.75);
 }
 
-// runAI — advance every AI-driven player: the whole Dockside team, plus the
-// human's team-mates and both keepers when a person is playing
+// runAI — advance every AI-driven player
 export function runAI(match, dt) {
   for (let t = 0; t < 2; t++) {
     for (const p of match.squads[t]) {

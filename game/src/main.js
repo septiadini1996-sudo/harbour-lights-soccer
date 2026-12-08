@@ -1,9 +1,6 @@
-// main.js — boots the rooftop: screens (menu, team sheets, the match,
-// the ledger), the fixed-step match loop, the staged dossier frames,
-// and the in-page selftest the whole build is verified by.
-// The import order below is also the dossier's reading order: cover,
-// HUD, scene, ledger, blueprint and match logic first, whole; the
-// staging hunts and selftest ride at the tail.
+// main.js — boots the rooftop: screens, the fixed-step match loop,
+// the staged dossier frames, the in-page selftest.
+// The import order below is also the dossier's reading order.
 
 import { drawMenu } from './scenes/menu.js';
 import { Cup, ROUND_NAMES, QF_PAIRS, stageCup, cupTilesFor } from './logic/cup.js';
@@ -57,9 +54,8 @@ let time = 0;
 
 // ---- the cup run (v1.16) ----------------------------------------------
 // the player picks a club on the cover; the cup deals its fixture;
-// the sheets show the tie; the ledger at the whistle records it and
-// deals the next round, or ends the run. A drawn tie is replayed —
-// it is never recorded, so the bracket only ever holds winners.
+// the ledger at the whistle records it and deals the next round. A
+// drawn tie is replayed, never recorded — the bracket holds winners.
 let selectedClub = 0;
 let cup = null;
 let fixture = null;        // {round, home, away} of the tie on the table
@@ -113,9 +109,8 @@ function liveCupTiles() {
   return cupTilesFor(cup, selectedClub);
 }
 
-// the cover's cup path for the picked club: its true road so far if
-// a run is in progress, else the bracket's printed road — quarter
-// opponent named, the semi's feeders named, the final named
+// the cover's cup path for the picked club: its true road so far,
+// else the bracket's printed road
 function menuCupTiles() {
   if (cup && cup.playerClub === selectedClub && (cup.results.QF.length || cup.playerWon || cup.playerOut)) {
     return cupTilesFor(cup, selectedClub);
@@ -198,10 +193,8 @@ function stepMatch(dtReal) {
     fulltimeT += dtReal;
     if (fulltimeT > 1.4) {
       screen = 'fulltime';
-      // the whistle writes the tie into the cup's book, once: a win
-      // or a loss is recorded with the rest of the round played out
-      // by the engine; a draw is not recorded at all — the tie is
-      // replayed, and the ledger's button says so
+      // the whistle writes the tie into the cup's book, once; a draw
+      // is not recorded at all — the tie is replayed
       if (cup && fixture && !demoMode && recordedKey !== fixtureKey()) {
         const sc = match.score;
         if (sc[0] !== sc[1]) {
@@ -243,10 +236,8 @@ function frame(now) {
     });
   } else if (match) {
     if (screen === 'fulltime') {
-      // v1.14: the full-time frame draws its own backdrop and frames
-      // the pitch in a broadcast window beside the ledger — the scene
-      // it frames is the decider's frozen moment when one is staged,
-      // else the match itself at the whistle
+      // v1.14: the full-time frame frames the pitch in a broadcast
+      // window beside the ledger — the decider's moment, else the whistle
       drawFulltime(ctx, ui, match, { scene: sceneMatch ?? match, crowd, time, ...fulltimePrimary() });
     } else {
       drawScene(ctx, match, crowd, time);
@@ -271,10 +262,8 @@ function stageShot() {
     screen = 'menu';
   } else if (kind === 'buildup') {
     // v1.16: the dossier's FIRST frame is the match itself with the
-    // new system lit — a harbour-bend strike in flight, the golden
-    // triangle that bought it still drawn on the pitch, inside the
-    // photo-finish match the other frames tell. Behind it stands the
-    // quarry chain the frame has always used, untouched.
+    // new system lit, inside the photo-finish match the other frames
+    // tell. Behind it stands the quarry chain, untouched.
     const m = huntTriangleClimax()
       || huntSameMatchClimax()
       || huntClimax(78, 48) || huntClimax(74, 48)
@@ -282,16 +271,12 @@ function stageShot() {
       || huntBuildup(78, 66, 4) || huntBuildup(78, 60, 3) || huntBuildup(50, 66, 3) || huntBuildup(0, 74, 3);
     found = !!m;
     if (m) { match = m; screen = 'match'; demoMode = true; stagedCard = m.ball.lastTouch; }
-    // staging hygiene: the hunts never update the crowd, so the pitch
-    // paper from the match's last goal would hang frozen at its spawn
-    // positions — an hour old in this frame, so it is cleared. (The
-    // goal and full-time frames keep theirs: there the last eruption
-    // is the moment itself.)
+    // staging hygiene: the hunts never update the crowd, so the last
+    // goal's pitch paper would hang frozen — cleared here. (The goal
+    // and full-time frames keep theirs: there it is the moment.)
     crowd.confettiPitch = [];
   } else if (kind === 'goal') {
-    // the goal frame is a Gold goal from the photo-finish match
-    // itself: its earlier decider in the 78'–84' window first, then
-    // the decider, then a Mercer goal, then any Gold goal
+    // the goal frame is a Gold goal from the photo-finish match itself
     const gm = huntEarlierDecider() || huntDecider() || huntGoldGoal(9, 48) || huntGoldGoal(null, 24);
     found = !!gm;
     if (gm) { match = gm; screen = 'match'; demoMode = true; }
@@ -319,8 +304,7 @@ function stageShot() {
     }
   } else if (kind === 'tactics') {
     // the third frame is the dugout at half time in the photo-finish
-    // match itself; the replay stops a breath before the whistle
-    // (clock at 44.9, play live) — nothing is projected forward.
+    // match; the replay stops a breath before the whistle (44.9)
     const pf = findPhotoFinish();
     let m = null;
     if (pf) {
@@ -345,11 +329,8 @@ function stageShot() {
       demoMode = true;
     }
   } else if (kind === 'fulltime') {
-    // the last frame is a photo-finish: a match hunted for a late
-    // decider, its cream ledger carrying the drama in one line; the
-    // scene beside it is that match's decider, frozen in celebration.
-    // v1.16: the ledger's ladder is the cup run that truly leads to
-    // this final (stageCup); if none is found it is not printed.
+    // the last frame is a photo-finish. v1.16: the ledger's ladder
+    // is the cup run that truly leads to this final (stageCup)
     let m = huntPhotoFinish();
     if (!m) {
       m = new Match({ seed: baseSeed * 13 + 3, windBand: 'breezy', humanTeam: -1, audio: null });
@@ -363,9 +344,8 @@ function stageShot() {
       });
     }
     match = m;
-    // the frozen scene is the decider's own celebration: the earlier
-    // decider when the match holds one in its window, else the last
-    // goal itself, replayed to its celebration step
+    // the frozen scene is the decider's own celebration, replayed
+    // to its celebration step
     sceneMatch = huntEarlierDecider() || huntDecider();
     screen = 'fulltime';
   }

@@ -4,9 +4,7 @@
 import { INK, TEAMS } from '../engine/config.js';
 import { paper, text, wrapText } from '../art/primitives.js';
 
-// drawLineup — the team sheets of the fixture about to be played:
-// the two clubs of the tie, the round it belongs to, and the side
-// the player holds marked as theirs
+// drawLineup — the team sheets of the fixture about to be played
 export function drawLineup(ctx, ui, view) {
   const { squads, homeClub, awayClub, roundLabel, playerClub, windLabel } = view;
   paper(ctx, 176, 84, 928, 632, 14);

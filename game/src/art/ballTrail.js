@@ -5,17 +5,12 @@
 import { INK } from '../engine/config.js';
 import { project } from './project.js';
 
-// drawGoldenTriangles — v1.16: the passing chain, drawn on the pitch
-// while it is built and while it burns: numbered gold nodes, dashed
-// gold lines between them; when the third pass lands the triangle
-// closes, fills with light and names what it bought. Read entirely
-// off the match's own triangle state.
-// v1.18: the nodes stand where each pass was RECEIVED — at the
-// receiver's feet, the ball's own ground point at the touch — so the
-// dashed line is the ball's own path, foot to foot; and while the
-// harbour-bend strike it bought is in flight, one more dashed leg
-// runs from the last node to the boot the strike left, where the
-// ball's trail ribbon takes over: pass path and shot, one line.
+// drawGoldenTriangles — v1.16: the passing chain drawn while it is
+// built and while it burns; the third pass closes it, fills it with
+// light and names what it bought. Read off the match's own state.
+// v1.18: nodes stand where each pass was RECEIVED, so the dashed
+// line is the ball's own path, foot to foot; one more dashed leg
+// runs from the last node to the boot the bought strike left.
 export function drawGoldenTriangles(ctx, match) {
   if (!match.tri) return;
   for (let t = 0; t < 2; t++) {
@@ -49,9 +44,8 @@ export function drawGoldenTriangles(ctx, match) {
     for (let i = 1; i < scr.length; i++) ctx.lineTo(scr[i].x, scr[i].y + 2);
     if (lit) ctx.closePath();
     ctx.stroke();
-    // v1.18: while this side's harbour-bend strike is in the air, one
-    // more dashed leg runs from the third node to the point the strike
-    // left the boot; the ball's own trail continues from there
+    // v1.18: while the bought bend is in the air, the dashed leg to
+    // the point the strike left the boot; the trail continues from there
     const b = match.ball;
     if (lit && tri.afterglow > 0 && !b.owner && b.strikeKind === 'bend'
       && b.lastTouch && b.lastTouch.team === t && b.flightStart) {
@@ -63,8 +57,7 @@ export function drawGoldenTriangles(ctx, match) {
       ctx.stroke();
     }
     ctx.setLineDash([]);
-    // the numbered nodes: where each pass of the chain was received,
-    // at the feet of the man it landed with
+    // the numbered nodes, at the feet of the man each pass landed with
     scr.forEach((p, i) => {
       ctx.beginPath(); ctx.arc(p.x, p.y + 2, 10, 0, Math.PI * 2);
       ctx.fillStyle = INK.gold; ctx.fill();
@@ -75,14 +68,40 @@ export function drawGoldenTriangles(ctx, match) {
       ctx.fillText(`${i + 1}`, p.x, p.y + 6);
     });
     if (lit) {
-      // the chip at the triangle's heart, saying what the light buys
+      // the chip at the triangle's heart, saying what the light buys.
+      // v1.22: placed where it covers nobody — the heart's own anchor
+      // sat on the Dockside No.9's face in v1.21's frame. Each anchor
+      // ringing the heart is scored by covered area; the first that
+      // covers nothing wins, or the one covering least.
       const cx = scr.reduce((s, p) => s + p.x, 0) / scr.length;
       const cy = scr.reduce((s, p) => s + p.y, 0) / scr.length;
       const label = '3-PASS TRIANGLE — BEND READY';
       ctx.font = '700 12px Georgia, serif';
       const cw = ctx.measureText(label).width + 18;
-      const cx0 = Math.max(8, Math.min(1280 - cw - 8, cx - cw / 2));
-      const cy0 = Math.max(150, cy - 44);
+      const obstacles = [];
+      for (const sq of match.squads) for (const p of sq) {
+        const pr = project(p.x, p.y);
+        obstacles.push([pr.x - 27 * pr.s, pr.y - 102 * pr.s, pr.x + 27 * pr.s, pr.y + 6]);
+      }
+      for (const p of scr) obstacles.push([p.x - 14, p.y - 10, p.x + 14, p.y + 16]);
+      const bp = project(match.ball.x, match.ball.y);
+      obstacles.push([bp.x - 130, bp.y - 46, bp.x + 130, bp.y + 18]);
+      const anchors = [
+        [cx - cw / 2, cy - 44], [cx - cw / 2, cy - 98], [cx - cw - 34, cy - 88],
+        [cx - cw - 130, cy - 52], [cx - cw / 2, cy + 36], [cx - cw - 34, cy - 56],
+        [cx + 34, cy - 56], [cx - cw / 2, cy - 148],
+      ];
+      let cx0 = anchors[0][0], cy0 = anchors[0][1], least = Infinity;
+      for (const [ax, ay] of anchors) {
+        const x0 = Math.max(8, Math.min(1280 - cw - 8, ax));
+        const y0 = Math.max(104, Math.min(724, ay));
+        let covered = 0;
+        for (const [ox0, oy0, ox1, oy1] of obstacles) {
+          covered += Math.max(0, Math.min(x0 + cw, ox1) - Math.max(x0, ox0))
+            * Math.max(0, Math.min(y0 + 19, oy1) - Math.max(y0, oy0));
+        }
+        if (covered < least) { least = covered; cx0 = x0; cy0 = y0; if (covered === 0) break; }
+      }
       ctx.fillStyle = 'rgba(4,9,18,0.88)';
       ctx.beginPath(); ctx.roundRect(cx0, cy0, cw, 19, 6); ctx.fill();
       ctx.fillStyle = INK.gold;

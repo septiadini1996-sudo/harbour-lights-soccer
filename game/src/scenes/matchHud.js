@@ -4,16 +4,14 @@
 import { INK, TEAMS, clamp } from '../engine/config.js';
 import { paper, text, drawShield } from '../art/primitives.js';
 
-// drawLightBoard — the biggest counter on the screen, in match and
-// on menu: the ferry's light, draining with the combined 90:00 clock,
-// the wind's compass riding in its middle
+// drawLightBoard — the biggest counter on the screen: the ferry's
+// light draining with the 90:00 clock, the wind's compass in its middle
 export function drawLightBoard(ctx, match, cx, y, w) {
   const light = match.lightLeft();
   paper(ctx, cx - w / 2, y, w, 58, 10);
   text(ctx, 'LIGHT LEFT', cx - w / 2 + 16, y + 24, { size: 13, weight: 700, color: INK.tealDeep });
   text(ctx, light.text, cx + w / 2 - 16, y + 30, { size: 26, weight: 700, align: 'right', color: INK.brownInk });
-  // the wind compass: the band's name and an arrow that truly points
-  // where the wind blows, centred between the label and the clock
+  // the wind compass: the band's name and a true-pointing arrow
   const band = match.wind.band.label.toUpperCase();
   ctx.font = '700 11.5px Georgia, serif';
   const bandW = ctx.measureText(band).width;
@@ -40,9 +38,8 @@ export function drawLightBoard(ctx, match, cx, y, w) {
 // letter, nothing borrowed. Gold shield and navy letter for Kestrel,
 // brick shield and cream letter for Dockside.
 
-// drawBroadcastBar — the score in broadcast dress: a cream bar
-// across the top, a crest and a name for each side, the scores in navy
-// boxes, and the clock in a red box at the centre
+// drawBroadcastBar — the score in broadcast dress: crests, names,
+// scores in navy boxes, the clock in a red box at the centre
 export function drawBroadcastBar(ctx, match, cx, y, w) {
   const x0 = cx - w / 2;
   paper(ctx, x0, y, w, 58, 10);
@@ -66,9 +63,7 @@ export function drawBroadcastBar(ctx, match, cx, y, w) {
     text(ctx, match.halfClockText(), cx, y + 29, { size: 19, weight: 700, align: 'center', color: INK.cream });
     text(ctx, match.half === 1 ? '1ST HALF' : '2ND HALF', cx, y + 43, { size: 9.5, weight: 700, align: 'center', color: INK.cream });
   }
-  // v1.13: the light itself runs along the bar's lower edge — a thin
-  // drain strip in gold that reddens as it empties: always on, always
-  // draining. The big board below still counts it in numbers
+  // v1.13: the light runs along the bar's lower edge as a drain strip
   const frac = match.lightLeft().frac;
   ctx.fillStyle = INK.creamCard;
   ctx.beginPath(); ctx.roundRect(x0 + 14, y + 51, w - 28, 4, 2); ctx.fill();
@@ -88,8 +83,7 @@ function drawLedgerStrip(ctx, match) {
 }
 
 // drawCommentary — the Roof Wire: one line of narration under the
-// pitch, naming the moment the frame is frozen in. Every line is read
-// off the match's own state — presentation only, nothing stored.
+// pitch, read off the match's own state — presentation only.
 function wireSurname(p) { return p ? (p.name.split(' ').pop() ?? p.name).toUpperCase() : ''; }
 function commentaryLine(m) {
   const b = m.ball;
@@ -137,9 +131,8 @@ function drawCallout(ctx, match) {
   ctx.save();
   ctx.globalAlpha = fade;
   if (c.title === 'GOAL!') {
-    // a goal gets an event slab, not a tab: near the frame's full
-    // width, cream paper, a red rule across its head, navy type at
-    // banner size — the moment fills the frame
+    // a goal gets an event slab, not a tab: near full width, cream
+    // paper, a red rule, navy type at banner size
     paper(ctx, 90, 140, 1100, 96, 12);
     ctx.fillStyle = INK.danger;
     ctx.fillRect(110, 140, 1060, 6);
@@ -199,8 +192,8 @@ function drawRoster(ctx, match) {
 }
 
 // drawMatchHUD — everything that rides over a live match
-// drawStrikerCard — the staged frame's player card: the man who just
-// struck the ball, with his real stamina at the instant.
+// drawStrikerCard — the staged frame's player card: the man who
+// just struck the ball, with his real stamina at the instant
 function drawStrikerCard(ctx, p, kind = null) {
   if (!p) return;
   paper(ctx, 10, 648, 226, 118, 10);
@@ -222,16 +215,15 @@ export function drawMatchHUD(ctx, ui, view) {
   drawBroadcastBar(ctx, match, 640, 6, 940);
   drawLightBoard(ctx, match, 640, 70, 560);
   drawLedgerStrip(ctx, match);
-  // the Wire starts clear of the player card when one is up (v1.13:
-  // the card and the commentary's first word used to share a corner)
-  drawCommentary(ctx, match, (match.humanTeam >= 0 || view.carryCard) ? 250 : 190);
+  // the Wire starts clear of the player card when one is up (v1.13;
+  // v1.22: at 320, clear of the card's own long third line too)
+  drawCommentary(ctx, match, (match.humanTeam >= 0 || view.carryCard) ? 320 : 190);
   drawCallout(ctx, match);
   if (match.humanTeam >= 0) drawPlayerCard(ctx, match, charge);
   else if (view.carryCard) drawStrikerCard(ctx, view.carryCard, match.ball.strikeKind);
   if (view.rosterOpen) drawRoster(ctx, match);
-  // the keys hint rides on a tab of dark glass at the ledger's right end:
-  // bare cream letters drowned where the strip's cream paper ran beneath
-  // them, so the glass sits behind the words and they read the whole way
+  // the keys hint rides on dark glass at the ledger's right end, so
+  // the words read the whole way over the strip's cream paper
   const hint = 'TAB SWITCH · R TEAM SHEET · ESC MENU';
   ctx.font = '700 10.5px Georgia, serif';
   const hintW = ctx.measureText(hint).width;

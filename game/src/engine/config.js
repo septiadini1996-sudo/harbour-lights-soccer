@@ -115,13 +115,10 @@ export const TEAMS = [
   },
 ];
 
-// The golden triangle (v1.16): three passes in a row by three
-// DIFFERENT men of one side — no enemy touch, tackle, keeper catch or
-// restart between — light it for TRI_LIT_SECONDS and put TRI_STAMINA
-// back into the whole side's legs. While it burns, that side's next
-// struck shot (never a lob) rides the wind BEND_MULT times harder —
-// the harbour bend — and the triangle stays drawn for BEND_AFTERGLOW
-// seconds as the shot flies. The wind's own numbers do not move.
+// The golden triangle (v1.16): three passes by three DIFFERENT men
+// of one side — light it for TRI_LIT_SECONDS, restore TRI_STAMINA
+// side-wide; while it burns, that side's next struck shot rides the
+// wind BEND_MULT harder — the harbour bend. Wind numbers unmoved.
 export const TRI_PASSES = 3;
 export const TRI_LIT_SECONDS = 6;
 export const TRI_STAMINA = 12;

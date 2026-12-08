@@ -4,7 +4,7 @@
 import { INK, KEEPER_REACH_Z, BEND_MULT, PITCH_W, PITCH_H, TEAMS, clamp } from '../engine/config.js';
 import { project, mixHex, poly } from './project.js';
 import { drawGoldenTriangles } from './ballTrail.js';
-import { drawPlayerFigure, skinFor, HAIRS } from './figures.js';
+import { drawPlayerFigure, skinFor, hairStyleFor, HAIRS } from './figures.js';
 import { drawCrowdDots, drawConfettiPitch } from './crowdPaint.js';
 import { drawHarbour, drawStandShells, drawDeckDressing } from './harbour.js';
 import { drawPitch, drawFloodlights, drawBallTrail } from './pitch.js';
@@ -17,14 +17,11 @@ function rgbaOf(hex, a) {
 
 // drawPlayersAndBall — everyone on the pitch, far men first, then the ball
 export function drawPlayersAndBall(ctx, match, time) {
-  // the rim the dying light lends the men, growing as the lamps fail
-  // toward their floor (0.45 since v1.17)
+  // the rim the dying light lends the men as the lamps fail (floor 0.45)
   const level = match.lightLevel ? match.lightLevel() : 1;
   const rim = clamp((0.85 - level) / 0.45, 0, 1);
-  // figures render at 1.85 (v1.17: the middle band's men read ±50–60px
-  // where ours at 1.42 read as tokens). FIG_TOP is the figure's tallest
-  // point — v1.20: the chibi tuft's tip, 37.2 — so the bar and plates
-  // ride over the heads, never through them.
+  // figures render at 1.85 (v1.17). FIG_TOP is the figure's tallest
+  // point — 37.2, the chibi tuft's tip — so bars ride over the heads
   const FIG_SCALE = 1.85;
   const FIG_TOP = 37.2 * FIG_SCALE;
   const BAR_Y = FIG_TOP + 4;
@@ -42,23 +39,20 @@ export function drawPlayersAndBall(ctx, match, time) {
       ctx.fillStyle = '#f2b234';
       poly(ctx, [[pr.x - 5, pr.y - (FIG_TOP + 14) * pr.s], [pr.x + 5, pr.y - (FIG_TOP + 14) * pr.s], [pr.x, pr.y - (FIG_TOP + 6) * pr.s]], '#f2b234');
     }
-    // the rival gets a ring of her own: a pale circle under Voss, so the
-    // one to beat can be found in any frame at a glance
+    // the rival gets a ring of her own: a pale circle under Voss
     if (p.voss) {
       ctx.strokeStyle = 'rgba(246,240,226,0.55)';
       ctx.lineWidth = 1.8;
       ctx.beginPath(); ctx.ellipse(pr.x, pr.y + 2, 14.5 * pr.s, 5.6 * pr.s, 0, 0, Math.PI * 2); ctx.stroke();
     }
-    // the man on the ball gets a ring in his own colours, breathing a
-    // little, so a still frame says who holds it before anything is read
+    // the man on the ball gets a ring in his own colours, breathing a little
     if (match.ball.owner === p && !p.isKeeper && !isActive) {
       const pulse = 1 + Math.sin(time * 3) * 0.04;
       ctx.strokeStyle = rgbaOf(team.shirt, 0.85);
       ctx.lineWidth = 1.8;
       ctx.beginPath(); ctx.ellipse(pr.x, pr.y + 2, 14.5 * pr.s * pulse, 5.6 * pr.s * pulse, 0, 0, Math.PI * 2); ctx.stroke();
     }
-    // the figure itself, at the one scale named above. A render
-    // scale only; every logical number is untouched.
+    // the figure itself — a render scale only; no logical number touched
     drawPlayerFigure(ctx, pr.x, pr.y, pr.s * FIG_SCALE, {
       shirt: p.isKeeper ? team.keeperShirt : team.shirt,
       shorts: team.shorts, trim: team.trim, no: p.no,
@@ -68,12 +62,11 @@ export function drawPlayersAndBall(ctx, match, time) {
       celebrate: p.state === 'celebrate', time,
       skin: skinFor(p.club, p.no), rim,
       hair: HAIRS[(p.no * 2 + p.club) % HAIRS.length],
-      hairStyle: p.isKeeper ? 0 : (p.no + p.club) % 3,
+      hairStyle: hairStyleFor(p.club, p.no),
       socks: team.trim,
       numberInk: p.isKeeper ? '#f6f0e2' : team.ink,
     });
-    // the stamina bar rides over every head: green, amber, then the
-    // red blink, anchored to the figure's head (BAR_Y, from FIG_SCALE)
+    // the stamina bar rides over every head (BAR_Y, from FIG_SCALE)
     const w = 22 * pr.s;
     const frac = p.stamina / 100;
     ctx.fillStyle = 'rgba(4,9,18,0.75)';
@@ -81,10 +74,8 @@ export function drawPlayersAndBall(ctx, match, time) {
     const low = p.stamina < 25;
     ctx.fillStyle = low ? (Math.sin(time * 9) > 0 ? INK.danger : '#7a2413') : frac > 0.5 ? '#7fd069' : '#f2b234';
     ctx.fillRect(pr.x - w / 2, pr.y - BAR_Y * pr.s, w * frac, 3.6);
-    // name plates: the man on the ball, the woman to beat, the scorer
-    // in his celebration and the man under the player's hands carry
-    // their names; everyone else stays anonymous — ten plates would
-    // read as a roster, not a match
+    // name plates: carrier, Voss, scorer, the man under the player's
+    // hands; everyone else anonymous — ten plates would read as a roster
     const plate = (match.phase === 'goal' && match.lastScorer === p) || p.voss
       || (match.ball.owner === p && !p.isKeeper) || isActive
       ? (p.name.split(' ').pop() ?? p.name).toUpperCase() : null;
@@ -100,9 +91,8 @@ export function drawPlayersAndBall(ctx, match, time) {
       ctx.textAlign = 'center';
       ctx.fillText(plate, pr.x + 4, py0 + 12);
     }
-    // v1.16: the man hunting the carrier wears a small red PRESS tab,
-    // so a still frame says who hunts. Only while play is live, and
-    // never under a name plate: the two would fight for the same air
+    // v1.16: the man hunting the carrier wears a red PRESS tab.
+    // Never under a name plate: the two would fight for the same air
     if (!plate && p.state === 'press' && match.phase === 'play') {
       const tw = 46 * pr.s, th = 15 * pr.s;
       const tx0 = pr.x - tw / 2, ty0 = pr.y - BAR_Y * pr.s - th - 3;
@@ -125,8 +115,7 @@ export function drawPlayersAndBall(ctx, match, time) {
   const br = 7.0 * ground.s * (1 + air * 0.05);
   ctx.fillStyle = '#f7f2df';
   ctx.beginPath(); ctx.arc(bx, by, br, 0, Math.PI * 2); ctx.fill();
-  // a dark seam around the ball, so it stays found against bright turf
-  // and against the dark of the last minutes alike
+  // a dark seam around the ball, so it stays found in bright and dark alike
   ctx.strokeStyle = 'rgba(16,22,20,0.55)';
   ctx.lineWidth = 1.2;
   ctx.beginPath(); ctx.arc(bx, by, br, 0, Math.PI * 2); ctx.stroke();
