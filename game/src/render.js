@@ -822,3 +822,30 @@ export function drawScene(ctx, match, crowd, time) {
   drawPlayersAndBall(ctx, match, time);
   if (crowd) drawConfettiPitch(ctx, crowd);
 }
+
+// drawSceneWindow — v1.14: the whole scene, fitted into a broadcast
+// window: the full 1280x800 world scaled to fit a rectangle of the
+// frame, letterboxed on deep navy, so a frame can carry the ENTIRE
+// pitch — every line, all four floodlight cones, the whole crowd
+// band — beside a ledger, the way the reference final's full-time
+// frame keeps its whole pitch in view next to the honours. A render
+// transform only: the scene is drawn by the same drawScene, under a
+// translate and a scale; no number of the game moves. Returns the
+// fitted rect the scene actually occupies inside the window.
+export function drawSceneWindow(ctx, match, crowd, time, x, y, w, h) {
+  ctx.fillStyle = INK.shade;
+  ctx.beginPath(); ctx.roundRect(x, y, w, h, 12); ctx.fill();
+  const s = Math.min(w / 1280, h / 800);
+  const dw = 1280 * s, dh = 800 * s;
+  const dx = x + (w - dw) / 2, dy = y + (h - dh) / 2;
+  ctx.save();
+  ctx.beginPath(); ctx.roundRect(x, y, w, h, 12); ctx.clip();
+  ctx.translate(dx, dy);
+  ctx.scale(s, s);
+  drawScene(ctx, match, crowd, time);
+  ctx.restore();
+  ctx.strokeStyle = 'rgba(246,240,226,0.35)';
+  ctx.lineWidth = 1.6;
+  ctx.beginPath(); ctx.roundRect(x, y, w, h, 12); ctx.stroke();
+  return { x: dx, y: dy, w: dw, h: dh, s };
+}

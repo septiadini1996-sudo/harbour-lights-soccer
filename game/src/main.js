@@ -137,8 +137,14 @@ function frame(now) {
     if (screen === 'lineup') drawLineup(ctx, ui, view);
     if (screen === 'howto') { drawMenu(ctx, ui, view); drawHowTo(ctx, ui, view); }
   } else if (match) {
-    drawScene(ctx, screen === 'fulltime' && sceneMatch ? sceneMatch : match, crowd, time);
-    if (screen === 'match') {
+    if (screen === 'fulltime') {
+      // v1.14: the full-time frame draws its own backdrop and frames
+      // the pitch in a broadcast window beside the ledger — the scene
+      // it frames is the decider's frozen moment when one is staged,
+      // else the match itself at the whistle
+      drawFulltime(ctx, ui, match, { scene: sceneMatch ?? match, crowd, time });
+    } else {
+      drawScene(ctx, match, crowd, time);
       drawMatchHUD(ctx, ui, { match, charge: input.chargeFraction(), rosterOpen, carryCard: stagedCard });
       if (match.pendingDecision) {
         // v1.13: half time gets the dugout's blueprint board; a spent
@@ -147,8 +153,6 @@ function frame(now) {
         else drawTacticCard(ctx, ui, match);
       }
       if (input.touchMode) drawTouchControls(ctx, ui, input);
-    } else {
-      drawFulltime(ctx, ui, match);
     }
   }
 }
