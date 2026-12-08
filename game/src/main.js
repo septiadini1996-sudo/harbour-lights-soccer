@@ -296,7 +296,19 @@ function huntSameMatchClimax() {
       if (near >= 3 && shooterD < 13 && voss.x > 93) {
         const score = near * 10 + (voss.state === 'dive' ? 26 : 0) + (b.z > 0.3 ? 8 : 0)
           + (b.x > 92 ? 7 : 0) + (b.strikeKind === 'lob' ? 4 : 0);
-        if (!best || score > best.score) best = { step, score };
+        // v1.11: within the SAME flight, the frozen instant rides to
+        // the ball's peak — v1.10's catch froze the decider's lob at
+        // z 2.58 of a flight that peaks at 3.21 a few steps later,
+        // nearer the goal, the ball higher over the diving keeper.
+        // A step of the same flight (same strike point, same kind)
+        // whose score is within 7 of the flight's best — one x-bonus,
+        // never the dive's 26 — may take the frame on height alone.
+        // Another flight still has to win on score, exactly as before.
+        const flightKey = `${b.flightStart.x.toFixed(1)}|${b.flightStart.y.toFixed(1)}|${b.strikeKind}`;
+        if (!best || score > best.score) best = { step, score, flightKey, z: b.z };
+        else if (flightKey === best.flightKey && score >= best.score - 7 && b.z > best.z) {
+          best = { step, score: best.score, flightKey, z: b.z };
+        }
       }
     }
     if (scan.phase === 'fulltime') break;
@@ -586,6 +598,13 @@ function stageShot() {
       || huntBuildup(78, 66, 4) || huntBuildup(78, 60, 3) || huntBuildup(50, 66, 3) || huntBuildup(0, 74, 3);
     found = !!m;
     if (m) { match = m; screen = 'match'; demoMode = true; }
+    // v1.11 staging hygiene: the hunts replay the match without ever
+    // updating the crowd, so the pitch paper from the match's LAST
+    // goal hangs frozen at its spawn positions. In this frame that
+    // goal is an hour old — paper cannot still be in the air — so the
+    // frozen instant is cleared of it. (The goal and full-time frames
+    // keep theirs: there the last eruption is the moment itself.)
+    crowd.confettiPitch = [];
   } else if (kind === 'goal') {
     // the goal frame is a Gold goal from the photo-finish match itself,
     // so frames three and four tell one story: first its 81' goal (the

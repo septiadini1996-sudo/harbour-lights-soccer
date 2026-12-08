@@ -18,12 +18,16 @@ export class Crowd {
       { x: 1228, y: 250, w: 44, h: 380 },  // east end
     ];
     for (const s of stands) {
-      const cols = Math.floor(s.w / 17), rows = Math.floor(s.h / 15);
+      // v1.11: the regulars stand closer together — the same three
+      // stands, near twice the harbour in them (the R1 frames read as
+      // texture where the field's frames read as a crowd). Spacing
+      // only; the rectangles, colours and sway are the v1 crowd's own.
+      const cols = Math.floor(s.w / 13.5), rows = Math.floor(s.h / 12);
       for (let r = 0; r < rows; r++) {
         for (let c = 0; c < cols; c++) {
           this.dots.push({
-            x: s.x + 8 + c * 17 + rng() * 6,
-            y: s.y + 9 + r * 15 + rng() * 5,
+            x: s.x + 7 + c * 13.5 + rng() * 5,
+            y: s.y + 8 + r * 12 + rng() * 4,
             colour: STAND_COLOURS[Math.floor(rng() * STAND_COLOURS.length)],
             phase: rng() * Math.PI * 2,
             size: 2.6 + rng() * 1.8,
@@ -33,6 +37,7 @@ export class Crowd {
     }
     this.waveT = -1;      // seconds since the goal that started the wave; -1 = calm
     this.confetti = [];
+    this.confettiPitch = [];
     this.rng = rng;
   }
 
@@ -51,6 +56,21 @@ export class Crowd {
         gold: this.rng() < 0.7,
       });
     }
+    // v1.11: and a second fall over the pitch around the goal itself,
+    // in both kits' colours and the cream — drawn over the men by the
+    // renderer's last pass, so the goal frame has weather in it
+    this.confettiPitch = [];
+    for (let i = 0; i < 110; i++) {
+      this.confettiPitch.push({
+        x: ballScreenX + (this.rng() - 0.5) * 560,
+        y: 235 + this.rng() * 330,
+        vx: (this.rng() - 0.5) * 30,
+        vy: 24 + this.rng() * 40,
+        rot: this.rng() * Math.PI,
+        vr: (this.rng() - 0.5) * 5,
+        tone: this.rng(),
+      });
+    }
   }
 
   get waving() { return this.waveT >= 0; }
@@ -65,6 +85,11 @@ export class Crowd {
       c.vy += 14 * dt; c.vx *= (1 - 0.6 * dt);
     }
     this.confetti = this.confetti.filter((c) => c.y < 780);
+    for (const c of this.confettiPitch) {
+      c.x += c.vx * dt; c.y += c.vy * dt; c.rot += c.vr * dt;
+      c.vy += 14 * dt; c.vx *= (1 - 0.6 * dt);
+    }
+    this.confettiPitch = this.confettiPitch.filter((c) => c.y < 790);
     this.time = time;
   }
 

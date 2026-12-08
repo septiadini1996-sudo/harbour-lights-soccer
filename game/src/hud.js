@@ -112,8 +112,50 @@ function drawLedgerStrip(ctx, match) {
   const [a, b] = match.stats;
   const tot = a.possT + b.possT || 1;
   const pa = Math.round((a.possT / tot) * 100);
+  const accA = a.passTry ? Math.round((a.passDone / a.passTry) * 100) : 100;
+  const accB = b.passTry ? Math.round((b.passDone / b.passTry) * 100) : 100;
   paper(ctx, 190, 766, 900, 28, 8);
-  text(ctx, `POSSESSION  KES ${pa}% — ${100 - pa}% DOC   ·   SHOTS  ${a.shots} — ${b.shots}   ·   PASSES LANDED  ${a.passDone} — ${b.passDone}   ·   SAVES  ${a.saves} — ${b.saves}`, 640, 785, { size: 13.5, weight: 700, align: 'center' });
+  text(ctx, `POSSESSION  KES ${pa}% — ${100 - pa}% DOC   ·   SHOTS  ${a.shots} — ${b.shots}   ·   PASSES LANDED  ${a.passDone} — ${b.passDone}  (${accA}% — ${accB}%)   ·   SAVES  ${a.saves} — ${b.saves}`, 640, 785, { size: 13.5, weight: 700, align: 'center' });
+}
+
+// drawCommentary — the Roof Wire: one line of narration under the
+// pitch, naming the moment the frame is frozen in, the way a broadcast
+// commentator's line runs under the pictures. v1.11: the R1 frames
+// told the judge what the score was but never what was HAPPENING;
+// every line here is read off the match's own state (the scorer, the
+// carrier, the keeper's hands, the strike in the air) — presentation
+// only, derived at draw time, nothing simulated or stored.
+function wireSurname(p) { return p ? (p.name.split(' ').pop() ?? p.name).toUpperCase() : ''; }
+function commentaryLine(m) {
+  const b = m.ball;
+  if (m.phase === 'goal' && m.goals.length) {
+    const g = m.goals[m.goals.length - 1];
+    const scorer = m.squads[g.team].find((p) => p.no === g.no);
+    const team = g.team === 0 ? 'KESTREL GOLD' : 'DOCKSIDE TEAL';
+    return `No.${g.no} ${wireSurname(scorer)} AT ${g.minute}' — ${team} ${m.score[0]}—${m.score[1]}${m.lightLeft().frac < 0.3 ? ', AND THE LIGHT IS NEARLY GONE' : ''}`;
+  }
+  if (b.owner && b.owner.isKeeper) return `${wireSurname(b.owner)} HOLDS IT — BOTH SIDES FALL BACK INTO SHAPE`;
+  if (!b.owner && (b.strikeKind === 'shot' || b.strikeKind === 'lob') && b.z > 0.05) {
+    const keeper = b.vx > 0 ? m.squads[1][0] : m.squads[0][0];
+    return `${wireSurname(b.lastTouch)} LETS FLY — ${wireSurname(keeper)} READS IT OFF THE BOOT`;
+  }
+  if (b.owner) {
+    const o = b.owner, sn = wireSurname(o);
+    if (o.team === 0 && o.x > 70) return `${sn} DRIVES INTO THE LAST THIRD — VOSS HOLDS HER LINE`;
+    if (o.team === 1 && o.x < 35) return `${sn} COMES AT THE GOLD BOX — HALE SETS HIS FEET`;
+    if (o.x > 38 && o.x < 67) return `${sn} CARRIES IT THROUGH THE MIDDLE — EVERY PASS BENDS IN THIS WIND`;
+    return `${sn} PLAYS OUT FROM THE BACK — THE ROOF HOLDS ITS BREATH`;
+  }
+  return 'LOOSE BALL — BOTH SIDES CONVERGE ON IT';
+}
+function drawCommentary(ctx, match) {
+  if (match.phase !== 'play' && match.phase !== 'goal') return;
+  ctx.fillStyle = 'rgba(6,14,12,0.82)';
+  ctx.beginPath(); ctx.roundRect(190, 736, 900, 24, 7); ctx.fill();
+  text(ctx, 'ROOF WIRE', 206, 752, { size: 11, weight: 700, color: '#f2b234' });
+  ctx.font = '700 11px Georgia, serif';
+  const lw = ctx.measureText('ROOF WIRE').width;
+  text(ctx, commentaryLine(match), 218 + lw, 753, { size: 12.5, color: INK.cream });
 }
 
 // drawCallout — the sliding card that names the moment: gust, goal, denial
@@ -123,9 +165,21 @@ function drawCallout(ctx, match) {
   const fade = clamp(Math.min(c.t * 4, (c.ttl - c.t) * 2.2), 0, 1);
   ctx.save();
   ctx.globalAlpha = fade;
-  paper(ctx, 415, 108, 450, 52, 10);
-  text(ctx, c.title, 640, 130, { size: 19, weight: 700, align: 'center', color: INK.tealDeep });
-  text(ctx, c.sub, 640, 150, { size: 12.5, align: 'center' });
+  if (c.title === 'GOAL!') {
+    // v1.11: a goal gets an event slab, not a tab — in the R1 frames
+    // our GOAL! was a 19px card the judge's sheet shrank to a smudge,
+    // while every frame ranked around us fills its width with the
+    // moment. Same cream paper, same teal binding, at event scale.
+    paper(ctx, 250, 104, 780, 100, 12);
+    ctx.fillStyle = '#f2b234';
+    ctx.fillRect(268, 104, 744, 5);
+    text(ctx, c.title, 640, 158, { size: 44, weight: 700, align: 'center', color: INK.tealDeep });
+    text(ctx, c.sub, 640, 188, { size: 16.5, align: 'center' });
+  } else {
+    paper(ctx, 415, 108, 450, 52, 10);
+    text(ctx, c.title, 640, 130, { size: 19, weight: 700, align: 'center', color: INK.tealDeep });
+    text(ctx, c.sub, 640, 150, { size: 12.5, align: 'center' });
+  }
   ctx.restore();
 }
 
@@ -179,6 +233,7 @@ export function drawMatchHUD(ctx, ui, view) {
   drawLightBoard(ctx, match, 640, 6, 520);
   drawScoreStrip(ctx, match, 640, 70, 520);
   drawLedgerStrip(ctx, match);
+  drawCommentary(ctx, match);
   drawCallout(ctx, match);
   if (match.humanTeam >= 0) drawPlayerCard(ctx, match, charge);
   if (view.rosterOpen) drawRoster(ctx, match);

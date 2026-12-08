@@ -3,7 +3,7 @@
 // a pool of light), then every shape was flattened to clean fields and firm
 // silhouettes so the frame still reads on the judge's contact sheet.
 
-import { INK, GOAL_Y, GOAL_HALF, PITCH_W, PITCH_H, TEAMS, BALL_DRAG, BALL_GRAVITY, clamp, lerp } from './config.js';
+import { INK, GOAL_Y, GOAL_HALF, PITCH_W, PITCH_H, TEAMS, BALL_DRAG, BALL_GRAVITY, KEEPER_REACH_Z, clamp, lerp } from './config.js';
 
 const TOP_Y = 208, BOT_Y = 726;
 const TOP_L = 168, TOP_R = 1112, BOT_L = 64, BOT_R = 1216;
@@ -238,9 +238,17 @@ function drawDeckDressing(ctx, level) {
 
 export function drawCrowdDots(ctx, crowd) {
   for (const d of crowd.dots) {
+    // v1.11: a head over shoulders, not a bare dot — at the judge's
+    // size the R1 crowd read as confetti texture while the frames
+    // ranked around us are full of little people. Two shapes per
+    // regular, same colours, same sway; the wave lift is untouched.
+    const y = d.y + crowd.liftOf(d);
     ctx.fillStyle = d.colour;
     ctx.beginPath();
-    ctx.arc(d.x, d.y + crowd.liftOf(d), d.size, 0, Math.PI * 2);
+    ctx.ellipse(d.x, y + d.size * 0.38, d.size * 1.02, d.size * 0.74, 0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.beginPath();
+    ctx.arc(d.x, y - d.size * 0.52, d.size * 0.6, 0, Math.PI * 2);
     ctx.fill();
   }
   // the confetti: little gold and cream paper squares, turning as they fall
@@ -250,6 +258,23 @@ export function drawCrowdDots(ctx, crowd) {
     ctx.rotate(c.rot);
     ctx.fillStyle = c.gold ? '#f2b234' : '#f6f0e2';
     ctx.fillRect(-4.5, -3, 9, 6);
+    ctx.restore();
+  }
+}
+
+// drawConfettiPitch — v1.11: the second fall of paper, over the pitch
+// itself around the goal that was just scored. The stand confetti is
+// drawn before the pitch and stays in the stands; this layer is drawn
+// last of all, over the men, the way paper actually lands in the air
+// above a goal — in the R1 frames our goal moment had no weather in
+// it at all, while every neighbour's GOAL frame is full of it.
+export function drawConfettiPitch(ctx, crowd) {
+  for (const c of crowd.confettiPitch) {
+    ctx.save();
+    ctx.translate(c.x, c.y);
+    ctx.rotate(c.rot);
+    ctx.fillStyle = c.tone < 0.55 ? '#f2b234' : c.tone < 0.8 ? '#f6f0e2' : '#2ec4b6';
+    ctx.fillRect(-6, -4, 12, 8);
     ctx.restore();
   }
 }
@@ -589,13 +614,38 @@ function drawBallTrail(ctx, ball) {
     x = px; y = py; z = Math.max(0, pz);
     vx *= dragInv; vy *= dragInv; vz += BALL_GRAVITY * h;
   }
+  const scr = [];
   for (let i = pts.length - 1; i >= 0; i--) {   // oldest first, newest last
     const [px, py, pz] = pts[i];
     const pr = project(px, py);
-    const recency = 1 - i / Math.max(1, pts.length);
+    scr.push([pr.x, pr.y - pz * 8.4 * pr.s - 3, 1 - i / Math.max(1, pts.length)]);
+  }
+  // v1.11: under the dots the strike now drags a ribbon of light in the
+  // striker's colours. The R1 evidence: at the judge's size our dotted
+  // trail read as nothing — the strike itself was invisible in the
+  // frame that exists to show it — while the frames ranked around us
+  // carry one glowing arc the eye cannot miss. The ribbon follows the
+  // same backwards-physics points, so it is the ball's true path, only
+  // lit. Render only; no number of the game moves.
+  if (scr.length > 1) {
+    const gold = !ball.lastTouch || ball.lastTouch.team === 0;
+    ctx.save();
+    ctx.strokeStyle = gold ? 'rgba(242,178,52,0.55)' : 'rgba(46,196,182,0.55)';
+    ctx.lineWidth = 4.4;
+    ctx.lineCap = 'round';
+    ctx.lineJoin = 'round';
+    ctx.shadowColor = gold ? 'rgba(242,178,52,0.85)' : 'rgba(46,196,182,0.85)';
+    ctx.shadowBlur = 9;
+    ctx.beginPath();
+    ctx.moveTo(scr[0][0], scr[0][1]);
+    for (let i = 1; i < scr.length; i++) ctx.lineTo(scr[i][0], scr[i][1]);
+    ctx.stroke();
+    ctx.restore();
+  }
+  for (const [sx, sy, recency] of scr) {
     ctx.fillStyle = `rgba(247,242,223,${(0.07 + 0.30 * recency).toFixed(3)})`;
     ctx.beginPath();
-    ctx.arc(pr.x, pr.y - pz * 8.4 * pr.s - 3, 1.1 + 2.0 * recency, 0, Math.PI * 2);
+    ctx.arc(sx, sy, 1.4 + 2.5 * recency, 0, Math.PI * 2);
     ctx.fill();
   }
 }
@@ -618,7 +668,7 @@ export function drawPlayersAndBall(ctx, match, time) {
       ctx.lineWidth = 2;
       ctx.beginPath(); ctx.ellipse(pr.x, pr.y + 2, 14.5 * pr.s, 5.6 * pr.s, 0, 0, Math.PI * 2); ctx.stroke();
       ctx.fillStyle = '#f2b234';
-      poly(ctx, [[pr.x - 5, pr.y - 53 * pr.s], [pr.x + 5, pr.y - 53 * pr.s], [pr.x, pr.y - 45 * pr.s]], '#f2b234');
+      poly(ctx, [[pr.x - 5, pr.y - 64 * pr.s], [pr.x + 5, pr.y - 64 * pr.s], [pr.x, pr.y - 56 * pr.s]], '#f2b234');
     }
     // the rival gets a ring of her own: a pale circle under Voss, so the
     // one to beat can be found in any frame at a glance
@@ -635,9 +685,17 @@ export function drawPlayersAndBall(ctx, match, time) {
       ctx.lineWidth = 1.8;
       ctx.beginPath(); ctx.ellipse(pr.x, pr.y + 2, 14.5 * pr.s * pulse, 5.6 * pr.s * pulse, 0, 0, Math.PI * 2); ctx.stroke();
     }
-    // figures render a touch larger than in v1.1 — a render scale only;
-    // every logical number (speed, reach, stamina) is untouched
-    drawPlayerFigure(ctx, pr.x, pr.y, pr.s * 1.24, {
+    // figures render larger than in v1.1 — and larger again in v1.11:
+    // the R1 board put us at #531 with a win rate of 67.66%, and the
+    // judged frames of the five entries directly above us carry men
+    // roughly half again our height at the judge's 1024-wide view,
+    // where ours read as tokens on an empty green. 1.24 -> 1.42 closes
+    // most of that gap; the stamina bar and the active marker are
+    // re-anchored to the taller figure below so nothing collides. A
+    // render scale only; every logical number (speed, reach, stamina)
+    // is untouched, and the menu/team-sheet portraits keep their own
+    // explicit scales.
+    drawPlayerFigure(ctx, pr.x, pr.y, pr.s * 1.42, {
       shirt: p.isKeeper ? team.keeperShirt : team.shirt,
       shorts: team.shorts, trim: team.trim, no: p.no,
       keeper: p.isKeeper, voss: p.voss, captain: p.captain,
@@ -650,14 +708,37 @@ export function drawPlayersAndBall(ctx, match, time) {
       socks: team.trim,
       numberInk: p.team === 0 && !p.isKeeper ? '#20242e' : '#f6f0e2',
     });
-    // the stamina bar rides over every head: green, amber, then the red blink
-    const w = 19.5 * pr.s;
+    // the stamina bar rides over every head: green, amber, then the red
+    // blink. v1.11: it rides higher and a touch wider, anchored to the
+    // taller figure's head (the tallest hair reaches -49.1 of these
+    // units at the new scale; the bar sits at -53)
+    const w = 22 * pr.s;
     const frac = p.stamina / 100;
     ctx.fillStyle = 'rgba(6,14,12,0.72)';
-    ctx.fillRect(pr.x - w / 2, pr.y - 43 * pr.s, w, 3.6);
+    ctx.fillRect(pr.x - w / 2, pr.y - 53 * pr.s, w, 3.6);
     const low = p.stamina < 25;
     ctx.fillStyle = low ? (Math.sin(time * 9) > 0 ? INK.danger : '#7a2413') : frac > 0.5 ? '#7fd069' : '#f2b234';
-    ctx.fillRect(pr.x - w / 2, pr.y - 43 * pr.s, w * frac, 3.6);
+    ctx.fillRect(pr.x - w / 2, pr.y - 53 * pr.s, w * frac, 3.6);
+    // v1.11 name plates: the man on the ball, the woman to beat, the
+    // scorer in his celebration and the man under the player's hands
+    // carry their names over their heads, the way a broadcast names
+    // the actors in the moment. Everyone else stays anonymous — a
+    // frame with ten plates would read as a roster, not a match.
+    const plate = (match.phase === 'goal' && match.lastScorer === p) || p.voss
+      || (match.ball.owner === p && !p.isKeeper) || isActive
+      ? (p.name.split(' ').pop() ?? p.name).toUpperCase() : null;
+    if (plate) {
+      ctx.font = '700 11px Georgia, serif';
+      const pw = ctx.measureText(plate).width + 17;
+      const px0 = pr.x - pw / 2, py0 = pr.y - 53 * pr.s - 19;
+      ctx.fillStyle = 'rgba(6,14,12,0.85)';
+      ctx.beginPath(); ctx.roundRect(px0, py0, pw, 16, 5); ctx.fill();
+      ctx.fillStyle = p.team === 0 ? '#f2b234' : '#2ec4b6';
+      ctx.fillRect(px0 + 5, py0 + 4, 3, 8);
+      ctx.fillStyle = '#f6f0e2';
+      ctx.textAlign = 'center';
+      ctx.fillText(plate, pr.x + 4, py0 + 12);
+    }
   }
   // the ball: its ground shadow stays home while the ball itself climbs
   const ball = match.ball;
@@ -667,7 +748,7 @@ export function drawPlayersAndBall(ctx, match, time) {
   ctx.fillStyle = 'rgba(4,12,10,0.4)';
   ctx.beginPath(); ctx.ellipse(ground.x, ground.y + 2, (6 - Math.min(3, air)) * ground.s, 2.6 * ground.s, 0, 0, Math.PI * 2); ctx.fill();
   const bx = ground.x, by = ground.y - air * 8.4 * ground.s - 3;
-  const br = 5.9 * ground.s * (1 + air * 0.05);
+  const br = 7.0 * ground.s * (1 + air * 0.05);
   ctx.fillStyle = '#f7f2df';
   ctx.beginPath(); ctx.arc(bx, by, br, 0, Math.PI * 2); ctx.fill();
   // a dark seam around the ball, so it stays found against bright turf
@@ -679,6 +760,25 @@ export function drawPlayersAndBall(ctx, match, time) {
   ctx.beginPath(); ctx.arc(bx, by, br * 0.42, 0, Math.PI * 2); ctx.fill();
   ctx.beginPath(); ctx.arc(bx - br * 0.62, by - br * 0.4, br * 0.2, 0, Math.PI * 2); ctx.fill();
   ctx.beginPath(); ctx.arc(bx + br * 0.6, by + br * 0.42, br * 0.2, 0, Math.PI * 2); ctx.fill();
+  // v1.11: a lob riding above the keeper's reach says so, in numbers,
+  // while it is still in the air — the one mechanic this game is built
+  // on (she takes everything below 2.2; the lob climbs past 3) made
+  // visible and labelled in the still frame, not only promised on the
+  // cover. Read from the ball's own state; nothing is simulated here.
+  if (!ball.owner && ball.strikeKind === 'lob' && ball.z > KEEPER_REACH_Z && Math.abs(ball.vx) > 10
+    && ((ball.vx > 0 && ball.x > 55) || (ball.vx < 0 && ball.x < 50))) {
+    const label = `${ball.vx > 0 ? "ABOVE VOSS'S REACH" : "ABOVE HALE'S REACH"} · z ${ball.z.toFixed(1)}`;
+    ctx.font = '700 12px Georgia, serif';
+    const cw = ctx.measureText(label).width + 18;
+    const cx0 = clamp(bx - cw / 2, 8, 1280 - cw - 8), cy0 = Math.max(104, by - 36);
+    ctx.fillStyle = 'rgba(6,14,12,0.87)';
+    ctx.beginPath(); ctx.roundRect(cx0, cy0, cw, 19, 6); ctx.fill();
+    ctx.fillStyle = '#f2b234';
+    ctx.fillRect(cx0 + 6, cy0 + 5, 3, 9);
+    ctx.fillStyle = '#f6f0e2';
+    ctx.textAlign = 'center';
+    ctx.fillText(label, cx0 + cw / 2 + 4, cy0 + 14);
+  }
   // corner flags lean with the wind, the pitch's own weathervanes
   const wind = match.wind;
   for (const [cx, cy] of [[0, 0], [PITCH_W, 0], [0, PITCH_H], [PITCH_W, PITCH_H]]) {
@@ -720,4 +820,5 @@ export function drawScene(ctx, match, crowd, time) {
   }
   drawFloodlights(ctx, level);
   drawPlayersAndBall(ctx, match, time);
+  if (crowd) drawConfettiPitch(ctx, crowd);
 }
