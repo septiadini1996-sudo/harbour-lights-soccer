@@ -97,6 +97,38 @@ export function measureDecider(seed) {
 // Relaxed tiers are kept in the scan (an 80'+ decider in a one-goal
 // game, then any decider from 75') and the old hunt stands behind
 // them all, so a scan that finds nothing changes nothing.
+// measureChainGap — one tracked replay measuring the decider
+// bend's freshness: the match minutes between the golden triangle
+// lighting and the strike it bought leaving the boot. The replay
+// watches the triangle state itself — the step its lit counter
+// rises, the step the bend flight starts — and ties them to the
+// last goal when that goal is the bend itself.
+export function measureChainGap(seed) {
+  const dt = 1 / 30;
+  const m = new Match({ seed, windBand: 'breezy', humanTeam: -1, audio: null });
+  let litMinute = null, prevLit = 0, flight = null, found = null, goalCount = 0;
+  for (let t = 0; t < 140; t += dt) {
+    m.update(dt);
+    const tri = m.tri[0];
+    if (prevLit <= 0 && tri.lit > 0) litMinute = m.elapsedMatchMinutes();
+    prevLit = tri.lit;
+    const b = m.ball;
+    if (m.phase === 'play' && !b.owner && b.strikeKind === 'bend'
+      && b.lastTouch && b.lastTouch.team === 0) {
+      if (!flight) flight = { strikeMinute: m.elapsedMatchMinutes(), litMinute };
+    } else if (b.owner || b.strikeKind !== 'bend') flight = null;
+    if (m.phase === 'goal' && m.goals.length > goalCount) {
+      goalCount = m.goals.length;
+      const g = m.goals[m.goals.length - 1];
+      if (g.team === 0 && m.ball.strikeKind === 'bend' && flight && flight.litMinute !== null) {
+        found = { litMinute: flight.litMinute, strikeMinute: flight.strikeMinute, gap: flight.strikeMinute - flight.litMinute };
+      }
+    }
+    if (m.phase === 'fulltime') break;
+  }
+  return found;
+}
+
 export function findGoldPhotoFinish() {
   // v1.16: the hunt wants the new story first, and says so in a
   // ladder, because the first seed that merely clears the old bar is
@@ -153,6 +185,39 @@ export function findGoldPhotoFinish() {
   //   story therefore stands exactly as v1.17 staged it; what v1.18
   //   changes is how the chain is RECORDED and DRAWN (reception
   //   points, foot to foot), not which match tells it.
+  // v1.19: a rung over EARLY after all — FRESH. The R3 read sent the
+  //   hunt back for the chain's freshness: in seed 506 the triangle
+  //   lights at 70.2' and the bend is not struck until 74.5', a gap
+  //   of 4.30 match-minutes (measured, measureChainGap), and by the
+  //   captured instant the second and third receivers have run off
+  //   their nodes (nearest Gold man 16.5 and 19.1 units away). A
+  //   3,000-seed probe with the funnel counted (31 ledger stories in
+  //   the scan range, 7 inside the light gate, 4 with both sides
+  //   scoring and Voss denying, 1 bend, 1 pack) found exactly one
+  //   story past the scan range whose chain is struck while it is
+  //   still standing there: s=2580 — the same 3–2 shape, a deeper
+  //   comeback (Murren 45' and 47', Mercer 59', 66' and the bend at
+  //   78'), Voss denying FOUR, the pack 3 inside 15 and 2 inside 12,
+  //   the triangle lit at 75.93' and struck at 76.60' — a gap of
+  //   0.67, LIGHT LEFT 13:24 at the strike. It is verified live
+  //   below, every gate re-measured; if it ever fails to reproduce,
+  //   the ladder underneath runs exactly as it always has.
+  {
+    const FRESH_S = 2580;
+    const fm = new Match({ seed: FRESH_S * 13 + 3, windBand: 'breezy', humanTeam: -1, audio: null });
+    fm.fxGoal = (end) => huntEnv.crowd.erupt(end ? 1150 : 130);
+    simulate(fm, 200);
+    const flast = fm.goals[fm.goals.length - 1];
+    if (fm.phase === 'fulltime' && flast && fm.score[0] - fm.score[1] === 1 && flast.team === 0
+      && flast.minute >= 75 && flast.minute <= 78 && fm.score[1] >= 1 && fm.vossSaves >= 1) {
+      const { cap, deciderKind } = measureDecider(FRESH_S * 13 + 3);
+      const chain = measureChainGap(FRESH_S * 13 + 3);
+      if (cap && cap.mates >= 3 && cap.mates12 >= 2 && deciderKind === 'bend'
+        && chain && chain.gap <= 1.5 && chain.strikeMinute <= 78) {
+        return { s: FRESH_S, match: fm };
+      }
+    }
+  }
   let early = null, full = null, tierB = null, tierL = null, tier2 = null, tier3 = null;
   for (let s = huntEnv.baseSeed; s < huntEnv.baseSeed + 1200; s++) {
     const m = new Match({ seed: s * 13 + 3, windBand: 'breezy', humanTeam: -1, audio: null });

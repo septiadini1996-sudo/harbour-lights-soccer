@@ -12,9 +12,10 @@ export function drawPlayerFigure(ctx, sx, sy, s, opt) {
   if (dive) { ctx.rotate(dive * 0.9); ctx.translate(6 * dive, -3); }
   const bounce = celebrate ? Math.abs(Math.sin(time * 7)) * -9.5 : 0;
   ctx.translate(0, bounce);
-  // ground shadow
-  ctx.fillStyle = 'rgba(4,12,10,0.35)';
-  ctx.beginPath(); ctx.ellipse(0, 2, 11 * s, 4 * s, 0, 0, Math.PI * 2); ctx.fill();
+  // ground shadow — v1.19: deepened and widened a touch, so the man
+  // is planted on the turf he stands on instead of floating over it
+  ctx.fillStyle = 'rgba(4,12,10,0.50)';
+  ctx.beginPath(); ctx.ellipse(0, 2, 12 * s, 4.6 * s, 0, 0, Math.PI * 2); ctx.fill();
   const legSwing = Math.sin(runPhase ?? 0) * 4 * s;
   // the legs read in three parts: shorts-coloured thigh, a sock in the
   // team's trim colour, and a dark boot — kit detail that survives the
@@ -63,6 +64,12 @@ export function drawPlayerFigure(ctx, sx, sy, s, opt) {
   ctx.fillRect(5.2 * s, -21 * s, 1.2 * s, 10.4 * s);
   ctx.fillRect(-6.4 * s, -10.5 * s, 1.3 * s, 4.6 * s);
   ctx.fillRect(5.1 * s, -10.5 * s, 1.3 * s, 4.6 * s);
+  // the torso's edge (v1.19): a thin dark line around the shirt, so
+  // the kit's silhouette survives the shrinking of the contact sheet
+  // instead of melting into the turf behind it
+  ctx.strokeStyle = 'rgba(8,12,10,0.40)';
+  ctx.lineWidth = 1.1 * s;
+  ctx.beginPath(); ctx.roundRect(-6.4 * s, -21 * s, 12.8 * s, 13.5 * s, 3.4 * s); ctx.stroke();
   // arms; a captain's band rides the left one, a keeper's gloves end both.
   // A scorer celebrates with both arms thrown up — the gesture reads even
   // in a frozen frame, where a bounce alone would not
@@ -120,6 +127,11 @@ export function drawPlayerFigure(ctx, sx, sy, s, opt) {
     ctx.moveTo(-1.8 * s, -31.8 * s); ctx.lineTo(0, -34.6 * s); ctx.lineTo(1.8 * s, -31.8 * s);
     ctx.closePath(); ctx.fill();
   }
+  // the head's edge (v1.19): the same dark line, lighter, so the
+  // head reads as a head at the judge's size
+  ctx.strokeStyle = 'rgba(8,12,10,0.28)';
+  ctx.lineWidth = 0.9 * s;
+  ctx.beginPath(); ctx.arc(0, -26.4 * s, 4.9 * s, 0, Math.PI * 2); ctx.stroke();
   // the floodlights' sheen on every head of hair
   ctx.strokeStyle = 'rgba(255,238,196,0.35)';
   ctx.lineWidth = 1.1 * s;

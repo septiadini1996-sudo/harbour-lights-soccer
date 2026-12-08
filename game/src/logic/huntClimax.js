@@ -124,7 +124,17 @@ export function huntTriangleClimax() {
   const dt = 1 / 30;
   const scan = new Match({ seed: pf.s * 13 + 3, windBand: 'breezy', humanTeam: -1, audio: null });
   scan.fxGoal = (end) => huntEnv.crowd.erupt(end ? 1150 : 130);
-  let best = null, step = 0;
+  let best = null, step = 0, goalCount = 0;
+  // v1.19: every bend flight keeps its own best step, and the goals
+  // remember which flight scored them — the frame is the DECIDER's
+  // flight when that flight clears the gate at all, not whichever
+  // bend in the match happens to score highest. In seed 506 the two
+  // are the same flight and the frame does not move; in the fresher
+  // story the hunt now tells, an earlier bend at 58' outscores the
+  // decider's, and without this the first frame would show the wrong
+  // strike — a bright noon of a frame, LIGHT LEFT 31:50, telling a
+  // goal the ledger's last line is not about.
+  const flights = new Map(), goalFlights = [];
   for (let t = 0; t < 140; t += dt) {
     scan.update(dt);
     step++;
@@ -146,14 +156,27 @@ export function huntTriangleClimax() {
         const score = near * 10 + (voss.state === 'dive' ? 26 : 0) + (b.z > 0.3 ? 8 : 0)
           + (b.x > 92 ? 7 : 0) + 12;
         if (!best || score > best.score) best = { step, score };
+        if (b.flightStart) {
+          const fk = `${b.flightStart.x.toFixed(1)}|${b.flightStart.y.toFixed(1)}|bend`;
+          const rec = flights.get(fk);
+          if (!rec || score > rec.score) flights.set(fk, { step, score });
+        }
       }
+    }
+    if (scan.phase === 'goal' && scan.goals.length > goalCount) {
+      goalCount = scan.goals.length;
+      const g = scan.goals[scan.goals.length - 1];
+      goalFlights.push(g.team === 0 && scan.ball.strikeKind === 'bend' && scan.ball.flightStart
+        ? `${scan.ball.flightStart.x.toFixed(1)}|${scan.ball.flightStart.y.toFixed(1)}|bend` : null);
     }
     if (scan.phase === 'fulltime') break;
   }
-  if (!best) return null;
+  const deciderFlight = flights.get(goalFlights[goalFlights.length - 1]);
+  const chosen = deciderFlight ?? best;
+  if (!chosen) return null;
   const m = new Match({ seed: pf.s * 13 + 3, windBand: 'breezy', humanTeam: -1, audio: null });
   m.fxGoal = (end) => huntEnv.crowd.erupt(end ? 1150 : 130);
-  for (let i = 0; i < best.step; i++) m.update(dt);
+  for (let i = 0; i < chosen.step; i++) m.update(dt);
   return m;
 }
 
