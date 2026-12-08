@@ -2,7 +2,7 @@
 // cream, swaying with the game, and when the ball crosses the line a wave
 // rolls through them twice while the gold paper confetti falls.
 
-import { createRng } from './config.js';
+import { createRng } from '../engine/config.js';
 
 // v1.12: the regulars dress in the new scheme — Kestrel gold, Dockside
 // brick red, the cream, and one harbour steel-blue among them

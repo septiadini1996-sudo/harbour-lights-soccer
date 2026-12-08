@@ -4,7 +4,7 @@
 import {
   PLAYER_SPEED, SPRINT_MULT, SPEED_FLOOR, STAMINA_SPRINT, STAMINA_PRESS,
   STAMINA_RUN, STAMINA_RECOVER, TEAMS, clamp,
-} from './config.js';
+} from '../engine/config.js';
 
 export class Player {
   constructor(team, def) {

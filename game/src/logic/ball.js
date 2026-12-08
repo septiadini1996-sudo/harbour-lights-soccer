@@ -2,7 +2,7 @@
 // is exponential so a struck pass visibly runs out of legs; height (z) is a
 // real arc under gravity, and the ground shadow stays behind to show it.
 
-import { BALL_DRAG, BALL_GRAVITY, PITCH_H, PITCH_W, clamp } from './config.js';
+import { BALL_DRAG, BALL_GRAVITY, PITCH_H, PITCH_W, clamp } from '../engine/config.js';
 
 export class Ball {
   constructor() {

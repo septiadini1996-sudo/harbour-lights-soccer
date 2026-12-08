@@ -2,7 +2,7 @@
 // Tab to switch, R for the team sheet; a mouse click passes toward the click;
 // and on the iPad a thumb stick on the left with the verbs as round buttons.
 
-import { projectInverse } from './render.js';
+import { projectInverse } from '../art/project.js';
 
 const MOVE_KEYS = {
   KeyW: [0, -1], ArrowUp: [0, -1],

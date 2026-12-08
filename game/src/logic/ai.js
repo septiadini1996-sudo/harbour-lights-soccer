@@ -5,7 +5,7 @@
 import {
   GOAL_Y, PITCH_W, PITCH_H, PASS_SPEED, THROUGH_SPEED, SHOT_PEAK_Z, LOB_PEAK_Z,
   LOB_SPEED, KEEPER_REACTION, KEEPER_REACH_Z, TACKLE_RANGE, clamp, dist,
-} from './config.js';
+} from '../engine/config.js';
 
 function goalXOf(team) { return team === 0 ? PITCH_W : 0; }        // the goal a team attacks
 function ownGoalXOf(team) { return team === 0 ? 0 : PITCH_W; }     // the goal it defends
