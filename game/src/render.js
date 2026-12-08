@@ -65,13 +65,13 @@ function pitchPath(ctx) {
 function drawHarbour(ctx, time, level, gone = false) {
   const d = 1 - level;
   const sky = ctx.createLinearGradient(0, 0, 0, 210);
-  sky.addColorStop(0, mixHex(INK.nightTop, '#03080b', d * 0.7));
-  sky.addColorStop(1, mixHex(INK.nightBottom, '#050e13', d * 0.7));
+  sky.addColorStop(0, mixHex(INK.nightTop, '#020610', d * 0.7));
+  sky.addColorStop(1, mixHex(INK.nightBottom, '#030a18', d * 0.7));
   ctx.fillStyle = sky;
   ctx.fillRect(0, 0, 1280, 800);
   // the stars come out as the floodlights die
   if (level < 0.98) {
-    ctx.fillStyle = '#dfe9e4';
+    ctx.fillStyle = '#e6ecf5';
     for (let i = 0; i < 46; i++) {
       ctx.globalAlpha = d * 0.5 * (0.4 + 0.6 * grain(i * 3 + 1));
       ctx.fillRect(grain(i * 7 + 2) * 1280, 6 + grain(i * 13 + 5) * 128, 1.7, 1.7);
@@ -79,7 +79,7 @@ function drawHarbour(ctx, time, level, gone = false) {
     ctx.globalAlpha = 1;
   }
   // the dock water glints at the far edge, dimmer as the lamps fail
-  ctx.fillStyle = mixHex(INK.water, '#03090c', d * 0.6);
+  ctx.fillStyle = mixHex(INK.water, '#02060f', d * 0.6);
   ctx.fillRect(0, 150, 1280, 34);
   ctx.fillStyle = INK.waterShine;
   for (let i = 0; i < 26; i++) {
@@ -91,25 +91,25 @@ function drawHarbour(ctx, time, level, gone = false) {
   // crane silhouettes and container stacks, two harbour tones between them
   // and a painter's rim of harbour light along their top edges
   for (const cx of [120, 1080]) {
-    ctx.fillStyle = '#08131a';
+    ctx.fillStyle = '#050e1a';
     ctx.fillRect(cx, 44, 10, 108);
     ctx.fillRect(cx - 60, 44, 190, 9);
     ctx.fillRect(cx + 96, 53, 5, 34);
     ctx.fillRect(cx + 88, 84, 20, 14);
-    ctx.fillStyle = 'rgba(110,165,180,0.30)';
+    ctx.fillStyle = 'rgba(125,155,205,0.30)';
     ctx.fillRect(cx - 60, 44, 190, 1.6);
     ctx.fillRect(cx, 44, 10, 1.6);
   }
   for (let i = 0; i < 5; i++) {
-    ctx.fillStyle = i % 2 ? '#0b1a22' : '#08131a';
+    ctx.fillStyle = i % 2 ? '#071426' : '#050e1a';
     ctx.fillRect(420 + i * 34, 128 - (i % 2) * 16, 30, 24 + (i % 2) * 16);
-    ctx.fillStyle = 'rgba(110,165,180,0.20)';
+    ctx.fillStyle = 'rgba(125,155,205,0.20)';
     ctx.fillRect(420 + i * 34, 128 - (i % 2) * 16, 30, 1.4);
   }
   for (let i = 0; i < 4; i++) {
-    ctx.fillStyle = i % 2 ? '#08131a' : '#0b1a22';
+    ctx.fillStyle = i % 2 ? '#050e1a' : '#071426';
     ctx.fillRect(760 + i * 34, 132 - (i % 2) * 12, 30, 20 + (i % 2) * 12);
-    ctx.fillStyle = 'rgba(110,165,180,0.20)';
+    ctx.fillStyle = 'rgba(125,155,205,0.20)';
     ctx.fillRect(760 + i * 34, 132 - (i % 2) * 12, 30, 1.4);
   }
   // the last ferry, lit, waiting on the right — it sails at full time;
@@ -120,7 +120,7 @@ function drawHarbour(ctx, time, level, gone = false) {
     // her wake lies in the open water between the stand's end and her
     // stern — three short streaks, fading as they fall behind her
     for (let i = 0; i < 3; i++) {
-      ctx.fillStyle = `rgba(223,233,228,${(0.16 - i * 0.05).toFixed(3)})`;
+      ctx.fillStyle = `rgba(230,236,245,${(0.16 - i * 0.05).toFixed(3)})`;
       ctx.fillRect(1136 + i * 4, 154 + i * 5, 36 - i * 8, 2);
     }
     ctx.save();
@@ -131,8 +131,8 @@ function drawHarbour(ctx, time, level, gone = false) {
     // by the picture's border is a ferry the judge cannot see leaving
     ctx.translate(14, 2);
   }
-  ctx.fillStyle = '#0a1820';
-  poly(ctx, [[1150, 128], [1264, 128], [1248, 148], [1166, 148]], '#0a1820');
+  ctx.fillStyle = '#060f1e';
+  poly(ctx, [[1150, 128], [1264, 128], [1248, 148], [1166, 148]], '#060f1e');
   ctx.fillRect(1180, 112, 52, 16);
   ctx.fillStyle = INK.flood;
   for (let i = 0; i < 5; i++) ctx.fillRect(1186 + i * 10, 117, 5, 5);
@@ -147,7 +147,7 @@ function drawHarbour(ctx, time, level, gone = false) {
 
 // drawStand — one stand block; the crowd dots themselves belong to crowd.js
 function drawStandShells(ctx, level) {
-  ctx.fillStyle = mixHex('#12242e', '#050e13', (1 - level) * 0.5);
+  ctx.fillStyle = mixHex('#0c1a30', '#030a18', (1 - level) * 0.5);
   for (const r of [[124, 88, 1032, 90], [2, 244, 56, 392], [1222, 244, 56, 392]]) {
     ctx.beginPath();
     ctx.roundRect(r[0], r[1], r[2], r[3], 10);
@@ -157,10 +157,10 @@ function drawStandShells(ctx, level) {
     ctx.stroke();
   }
   // the harbour's dressing on the long stand: two hanging banners at its
-  // ends — deep teal cloth, cream binding, one gold star apiece — and a
+  // ends — deep navy cloth, cream binding, one gold star apiece — and a
   // string of small pennants along its top edge in the two kits and cream.
   // All of it hangs still and dark: the crowd in front of it is the life.
-  const cloth = mixHex('#0e2a30', '#061419', (1 - level) * 0.5);
+  const cloth = mixHex('#0d2142', '#050f20', (1 - level) * 0.5);
   for (const bx of [140, 1114]) {
     ctx.fillStyle = cloth;
     ctx.fillRect(bx, 94, 26, 66);
@@ -182,7 +182,7 @@ function drawStandShells(ctx, level) {
   ctx.moveTo(150, 84);
   ctx.quadraticCurveTo(640, 98, 1130, 84);
   ctx.stroke();
-  const pennants = ['#f2b234', '#2ec4b6', '#f6f0e2'];
+  const pennants = ['#f2b234', '#c23e2a', '#f6f0e2'];
   ctx.globalAlpha = 0.5 + 0.4 * level;
   for (let i = 0; i < 22; i++) {
     const t = i / 21;
@@ -200,8 +200,8 @@ function drawStandShells(ctx, level) {
 // things that make the roof a place without ever raising their voice.
 function drawDeckDressing(ctx, level) {
   const d = 1 - level;
-  const body = mixHex('#0a161d', '#04090c', d * 0.5);
-  const rim = `rgba(110,165,180,${(0.28 * (0.5 + 0.5 * level)).toFixed(3)})`;
+  const body = mixHex('#060f1c', '#02060e', d * 0.5);
+  const rim = `rgba(125,155,205,${(0.28 * (0.5 + 0.5 * level)).toFixed(3)})`;
   for (const flip of [0, 1]) {
     const x0 = flip ? 1258 : 22;         // the stack's outer edge
     // two crates, one astride the other, at the slab's bottom corner
@@ -223,7 +223,7 @@ function drawDeckDressing(ctx, level) {
     }
     // a dock lamp on a short post, its small warm eye open all night
     const lx = flip ? 1196 : 84;
-    ctx.strokeStyle = '#0a151b';
+    ctx.strokeStyle = '#060f1e';
     ctx.lineWidth = 3;
     ctx.beginPath(); ctx.moveTo(lx, 768); ctx.lineTo(lx, 748); ctx.stroke();
     const glow = ctx.createRadialGradient(lx, 745, 1, lx, 745, 17);
@@ -273,7 +273,7 @@ export function drawConfettiPitch(ctx, crowd) {
     ctx.save();
     ctx.translate(c.x, c.y);
     ctx.rotate(c.rot);
-    ctx.fillStyle = c.tone < 0.55 ? '#f2b234' : c.tone < 0.8 ? '#f6f0e2' : '#2ec4b6';
+    ctx.fillStyle = c.tone < 0.55 ? '#f2b234' : c.tone < 0.8 ? '#f6f0e2' : '#c23e2a';
     ctx.fillRect(-6, -4, 12, 8);
     ctx.restore();
   }
@@ -299,10 +299,10 @@ function drawFloodlights(ctx, level) {
   }
   ctx.restore();
   for (const [hx, hy] of heads) {
-    ctx.strokeStyle = '#0a151b';
+    ctx.strokeStyle = '#060f1e';
     ctx.lineWidth = 6;
     ctx.beginPath(); ctx.moveTo(hx, hy + 44); ctx.lineTo(hx, hy); ctx.stroke();
-    ctx.fillStyle = '#0d1c24';
+    ctx.fillStyle = '#0a1830';
     ctx.beginPath(); ctx.roundRect(hx - 17, hy - 12, 34, 20, 4); ctx.fill();
     ctx.fillStyle = mixHex(INK.flood, '#eda83e', (1 - level) * 0.55);
     for (let r = 0; r < 2; r++) for (let c = 0; c < 3; c++) {
@@ -322,7 +322,7 @@ function drawFloodlights(ctx, level) {
 function drawPitch(ctx, match, time, level) {
   const d = 1 - level;
   // the rooftop slab the pitch floats on
-  ctx.fillStyle = mixHex('#10222b', '#050f14', d * 0.55);
+  ctx.fillStyle = mixHex('#0a1730', '#040a16', d * 0.55);
   ctx.beginPath(); ctx.roundRect(14, 178, 1252, 590, 18); ctx.fill();
   ctx.strokeStyle = 'rgba(246,240,226,0.14)'; ctx.lineWidth = 2; ctx.stroke();
 
@@ -630,11 +630,11 @@ function drawBallTrail(ctx, ball) {
   if (scr.length > 1) {
     const gold = !ball.lastTouch || ball.lastTouch.team === 0;
     ctx.save();
-    ctx.strokeStyle = gold ? 'rgba(242,178,52,0.55)' : 'rgba(46,196,182,0.55)';
+    ctx.strokeStyle = gold ? 'rgba(242,178,52,0.55)' : 'rgba(194,62,42,0.55)';
     ctx.lineWidth = 4.4;
     ctx.lineCap = 'round';
     ctx.lineJoin = 'round';
-    ctx.shadowColor = gold ? 'rgba(242,178,52,0.85)' : 'rgba(46,196,182,0.85)';
+    ctx.shadowColor = gold ? 'rgba(242,178,52,0.85)' : 'rgba(194,62,42,0.85)';
     ctx.shadowBlur = 9;
     ctx.beginPath();
     ctx.moveTo(scr[0][0], scr[0][1]);
@@ -681,7 +681,7 @@ export function drawPlayersAndBall(ctx, match, time) {
     // little, so a still frame says who holds it before anything is read
     if (match.ball.owner === p && !p.isKeeper && !isActive) {
       const pulse = 1 + Math.sin(time * 3) * 0.04;
-      ctx.strokeStyle = p.team === 0 ? 'rgba(242,178,52,0.85)' : 'rgba(46,196,182,0.85)';
+      ctx.strokeStyle = p.team === 0 ? 'rgba(242,178,52,0.85)' : 'rgba(194,62,42,0.85)';
       ctx.lineWidth = 1.8;
       ctx.beginPath(); ctx.ellipse(pr.x, pr.y + 2, 14.5 * pr.s * pulse, 5.6 * pr.s * pulse, 0, 0, Math.PI * 2); ctx.stroke();
     }
@@ -714,7 +714,7 @@ export function drawPlayersAndBall(ctx, match, time) {
     // units at the new scale; the bar sits at -53)
     const w = 22 * pr.s;
     const frac = p.stamina / 100;
-    ctx.fillStyle = 'rgba(6,14,12,0.72)';
+    ctx.fillStyle = 'rgba(4,9,18,0.75)';
     ctx.fillRect(pr.x - w / 2, pr.y - 53 * pr.s, w, 3.6);
     const low = p.stamina < 25;
     ctx.fillStyle = low ? (Math.sin(time * 9) > 0 ? INK.danger : '#7a2413') : frac > 0.5 ? '#7fd069' : '#f2b234';
@@ -731,9 +731,9 @@ export function drawPlayersAndBall(ctx, match, time) {
       ctx.font = '700 11px Georgia, serif';
       const pw = ctx.measureText(plate).width + 17;
       const px0 = pr.x - pw / 2, py0 = pr.y - 53 * pr.s - 19;
-      ctx.fillStyle = 'rgba(6,14,12,0.85)';
+      ctx.fillStyle = 'rgba(4,9,18,0.88)';
       ctx.beginPath(); ctx.roundRect(px0, py0, pw, 16, 5); ctx.fill();
-      ctx.fillStyle = p.team === 0 ? '#f2b234' : '#2ec4b6';
+      ctx.fillStyle = p.team === 0 ? '#f2b234' : '#e2603f';
       ctx.fillRect(px0 + 5, py0 + 4, 3, 8);
       ctx.fillStyle = '#f6f0e2';
       ctx.textAlign = 'center';
@@ -771,7 +771,7 @@ export function drawPlayersAndBall(ctx, match, time) {
     ctx.font = '700 12px Georgia, serif';
     const cw = ctx.measureText(label).width + 18;
     const cx0 = clamp(bx - cw / 2, 8, 1280 - cw - 8), cy0 = Math.max(104, by - 36);
-    ctx.fillStyle = 'rgba(6,14,12,0.87)';
+    ctx.fillStyle = 'rgba(4,9,18,0.88)';
     ctx.beginPath(); ctx.roundRect(cx0, cy0, cw, 19, 6); ctx.fill();
     ctx.fillStyle = '#f2b234';
     ctx.fillRect(cx0 + 6, cy0 + 5, 3, 9);
@@ -788,7 +788,7 @@ export function drawPlayersAndBall(ctx, match, time) {
     ctx.beginPath(); ctx.moveTo(pr.x, pr.y); ctx.lineTo(pr.x, pr.y - 15 * pr.s); ctx.stroke();
     const lean = wind ? wind.x * 7 : 0;
     const droop = wind ? wind.y * 3 : 0;
-    poly(ctx, [[pr.x, pr.y - 15 * pr.s], [pr.x + 8 * pr.s + lean, pr.y - 12.4 * pr.s + droop], [pr.x, pr.y - 9.8 * pr.s]], cx < 50 ? '#f2b234' : '#2ec4b6');
+    poly(ctx, [[pr.x, pr.y - 15 * pr.s], [pr.x + 8 * pr.s + lean, pr.y - 12.4 * pr.s + droop], [pr.x, pr.y - 9.8 * pr.s]], cx < 50 ? '#f2b234' : '#c23e2a');
   }
 }
 
@@ -803,18 +803,18 @@ export function drawScene(ctx, match, crowd, time) {
   drawStandShells(ctx, level);
   if (crowd) drawCrowdDots(ctx, crowd);
   // the roof deck behind the pitch
-  ctx.fillStyle = mixHex('#0c1a20', '#04090c', (1 - level) * 0.55);
+  ctx.fillStyle = mixHex('#071222', '#02060e', (1 - level) * 0.55);
   ctx.fillRect(0, 742, 1280, 58);
   drawPitch(ctx, match, time, level);
   drawDeckDressing(ctx, level);
   if (level < 0.999) {
     // the dusk veil: everything beyond the pools sinks a little further
     const dk = 1 - level;
-    ctx.fillStyle = `rgba(3,9,13,${(0.26 * dk).toFixed(3)})`;
+    ctx.fillStyle = `rgba(2,6,14,${(0.26 * dk).toFixed(3)})`;
     ctx.fillRect(0, 0, 1280, 800);
     const vg = ctx.createRadialGradient(640, 480, 240, 640, 480, 880);
-    vg.addColorStop(0, 'rgba(3,9,13,0)');
-    vg.addColorStop(1, `rgba(3,9,13,${(0.5 * dk).toFixed(3)})`);
+    vg.addColorStop(0, 'rgba(2,6,14,0)');
+    vg.addColorStop(1, `rgba(2,6,14,${(0.5 * dk).toFixed(3)})`);
     ctx.fillStyle = vg;
     ctx.fillRect(0, 0, 1280, 800);
   }

@@ -4,7 +4,9 @@
 
 import { createRng } from './config.js';
 
-const STAND_COLOURS = ['#f2b234', '#2ec4b6', '#f6f0e2', '#ede7d8', '#e4572e', '#7fb3c8', '#f2b234', '#2ec4b6'];
+// v1.12: the regulars dress in the new scheme — Kestrel gold, Dockside
+// brick red, the cream, and one harbour steel-blue among them
+const STAND_COLOURS = ['#f2b234', '#c23e2a', '#f6f0e2', '#ede7d8', '#d92b20', '#5b84c4', '#f2b234', '#c23e2a'];
 
 export class Crowd {
   // dots are laid out by the renderer in stand rectangles; each dot keeps its

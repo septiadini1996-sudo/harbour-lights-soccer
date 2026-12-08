@@ -1,7 +1,10 @@
-// hud.js — every word the game shows, set on cream paper bound in teal: the
-// LIGHT LEFT board that rules the screen, the menu, the team sheets, the
-// tactic cards, and the full-time ledger. Buttons register themselves here
-// so the input layer can find what a tap meant.
+// hud.js — every word the game shows, set on cream paper bound in navy
+// (v1.12: the binding was teal until Cio ordered the banner and colours
+// of the reference final — navy base, ivory paper, red action, gold
+// light): the LIGHT LEFT board that rules the screen, the broadcast
+// score bar, the menu, the team sheets, the tactic cards, and the
+// full-time ledger. Buttons register themselves here so the input
+// layer can find what a tap meant.
 
 import { INK, TEAMS, TACTICS, clamp } from './config.js';
 import { drawPlayerFigure, skinFor } from './render.js';
@@ -21,11 +24,14 @@ export class UI {
   }
   button(ctx, id, x, y, w, h, label, opt = {}) {
     const primary = opt.primary;
-    ctx.fillStyle = primary ? INK.gold : INK.cream;
+    // v1.12: the primary action wears the scheme's red, cream letters on
+    // it — the reference final's KICK OFF treatment; secondary actions
+    // stay cream paper bound in navy
+    ctx.fillStyle = primary ? INK.danger : INK.cream;
     ctx.strokeStyle = INK.tealDeep;
     ctx.lineWidth = 2;
     ctx.beginPath(); ctx.roundRect(x, y, w, h, 8); ctx.fill(); ctx.stroke();
-    ctx.fillStyle = primary ? '#241a05' : INK.brownInk;
+    ctx.fillStyle = primary ? INK.cream : INK.brownInk;
     ctx.font = `700 ${opt.size ?? 17}px Georgia, serif`;
     ctx.textAlign = 'center';
     ctx.fillText(label, x + w / 2, y + h / 2 + (opt.size ?? 17) * 0.36);
@@ -69,12 +75,30 @@ export function wrapText(ctx, str, x, y, maxW, lineH, opt = {}) {
 }
 
 // drawLightBoard — the biggest counter on the screen, in match and on menu:
-// the ferry's light, draining with the combined 90:00 clock
+// the ferry's light, draining with the combined 90:00 clock. v1.12: the
+// wind rides in its middle now — the broadcast bar above took the score
+// strip's room, and the compass that strip carried had to live somewhere
+// a player still looks
 export function drawLightBoard(ctx, match, cx, y, w) {
   const light = match.lightLeft();
   paper(ctx, cx - w / 2, y, w, 58, 10);
   text(ctx, 'LIGHT LEFT', cx - w / 2 + 16, y + 24, { size: 13, weight: 700, color: INK.tealDeep });
   text(ctx, light.text, cx + w / 2 - 16, y + 30, { size: 26, weight: 700, align: 'right', color: INK.brownInk });
+  // the wind compass: the band's name and an arrow that truly points
+  // where the wind blows, centred between the label and the clock
+  const band = match.wind.band.label.toUpperCase();
+  ctx.font = '700 11.5px Georgia, serif';
+  const bandW = ctx.measureText(band).width;
+  text(ctx, band, cx - 12, y + 24, { size: 11.5, weight: 700, align: 'center', color: INK.tealDeep });
+  const wx = cx - 12 + bandW / 2 + 15, wy = y + 19;
+  ctx.strokeStyle = INK.tealDeep; ctx.lineWidth = 1.5;
+  ctx.beginPath(); ctx.arc(wx, wy, 8.5, 0, Math.PI * 2); ctx.stroke();
+  const a = Math.atan2(match.wind.y, match.wind.x);
+  ctx.strokeStyle = INK.danger; ctx.lineWidth = 1.8;
+  ctx.beginPath();
+  ctx.moveTo(wx - Math.cos(a) * 5.5, wy - Math.sin(a) * 5.5);
+  ctx.lineTo(wx + Math.cos(a) * 6.5, wy + Math.sin(a) * 6.5);
+  ctx.stroke();
   ctx.fillStyle = INK.creamCard;
   ctx.beginPath(); ctx.roundRect(cx - w / 2 + 14, y + 38, w - 28, 12, 6); ctx.fill();
   ctx.fillStyle = light.frac < 0.12 ? INK.danger : INK.tealDeep;
@@ -84,27 +108,61 @@ export function drawLightBoard(ctx, match, cx, y, w) {
   ctx.beginPath(); ctx.roundRect(cx - w / 2 + 14, y + 38, w - 28, 12, 6); ctx.stroke();
 }
 
-// drawScoreStrip — the score, smaller, directly beneath the light
-function drawScoreStrip(ctx, match, cx, y, w) {
-  paper(ctx, cx - w / 2, y, w, 30, 8);
-  const s = match.score;
-  const scoreStr = `KESTREL GOLD  ${s[0]} — ${s[1]}  DOCKSIDE TEAL`;
-  text(ctx, scoreStr, cx - w / 2 + 14, y + 20, { size: 13.5, weight: 700 });
-  ctx.font = '700 13.5px Georgia, serif';
-  const scoreW = ctx.measureText(scoreStr).width;
-  const halfWord = match.phase === 'fulltime' ? 'FULL TIME' : match.half === 1 ? '1ST HALF' : '2ND HALF';
-  text(ctx, `${halfWord}  ${match.halfClockText()}`, cx - w / 2 + 28 + scoreW, y + 20, { size: 12.5, weight: 700 });
-  // the wind compass: an arrow that truly points where the wind blows
-  const wx = cx + w / 2 - 30, wy = y + 15;
-  text(ctx, match.wind.band.label.toUpperCase(), wx - 15, y + 20, { size: 10.5, weight: 700, align: 'right', color: INK.tealDeep });
-  ctx.strokeStyle = INK.tealDeep; ctx.lineWidth = 1.6;
-  ctx.beginPath(); ctx.arc(wx, wy, 10, 0, Math.PI * 2); ctx.stroke();
-  const a = Math.atan2(match.wind.y, match.wind.x);
-  ctx.strokeStyle = INK.danger; ctx.lineWidth = 2;
+// drawShield — a club crest of our own drawing: a plain shield, one
+// letter, nothing borrowed. Gold shield and navy letter for Kestrel,
+// brick shield and cream letter for Dockside.
+function drawShield(ctx, x, y, w, h, fill, letter, letterInk) {
   ctx.beginPath();
-  ctx.moveTo(wx - Math.cos(a) * 7, wy - Math.sin(a) * 7);
-  ctx.lineTo(wx + Math.cos(a) * 8, wy + Math.sin(a) * 8);
+  ctx.moveTo(x, y);
+  ctx.lineTo(x + w, y);
+  ctx.lineTo(x + w, y + h * 0.58);
+  ctx.quadraticCurveTo(x + w, y + h * 0.88, x + w / 2, y + h);
+  ctx.quadraticCurveTo(x, y + h * 0.88, x, y + h * 0.58);
+  ctx.closePath();
+  ctx.fillStyle = fill;
+  ctx.fill();
+  ctx.strokeStyle = INK.tealDeep;
+  ctx.lineWidth = 1.6;
   ctx.stroke();
+  text(ctx, letter, x + w / 2, y + h * 0.62, { size: h * 0.52, weight: 700, align: 'center', color: letterInk });
+}
+
+// drawBroadcastBar — v1.12: the score wears broadcast dress, the way the
+// reference final carries it — a cream bar across the top, a crest and a
+// name for each side, the scores in navy boxes, and the clock in a red
+// box at the centre where a television puts it
+export function drawBroadcastBar(ctx, match, cx, y, w) {
+  const x0 = cx - w / 2;
+  paper(ctx, x0, y, w, 58, 10);
+  const s = match.score;
+  drawShield(ctx, x0 + 14, y + 8, 30, 38, INK.gold, 'K', INK.tealDeep);
+  text(ctx, 'KESTREL GOLD', x0 + 56, y + 34, { size: 15.5, weight: 700 });
+  drawShield(ctx, x0 + w - 44, y + 8, 30, 38, TEAMS[1].shirt, 'D', INK.cream);
+  text(ctx, 'DOCKSIDE RED', x0 + w - 56, y + 34, { size: 15.5, weight: 700, align: 'right' });
+  for (const [bx, val] of [[cx - 196, s[0]], [cx + 152, s[1]]]) {
+    ctx.fillStyle = INK.tealDeep;
+    ctx.beginPath(); ctx.roundRect(bx, y + 9, 44, 36, 6); ctx.fill();
+    text(ctx, `${val}`, bx + 22, y + 35, { size: 22, weight: 700, align: 'center', color: INK.cream });
+  }
+  // the clock box: red, centred, the half named under the time
+  ctx.fillStyle = INK.danger;
+  ctx.beginPath(); ctx.roundRect(cx - 72, y + 6, 144, 40, 7); ctx.fill();
+  if (match.phase === 'fulltime') {
+    text(ctx, 'FULL TIME', cx, y + 33, { size: 17, weight: 700, align: 'center', color: INK.cream });
+  } else {
+    text(ctx, match.halfClockText(), cx, y + 29, { size: 19, weight: 700, align: 'center', color: INK.cream });
+    text(ctx, match.half === 1 ? '1ST HALF' : '2ND HALF', cx, y + 43, { size: 9.5, weight: 700, align: 'center', color: INK.cream });
+  }
+  // v1.13: the light itself runs along the bar's lower edge — a thin
+  // drain strip in gold that reddens as it empties, so the score bar
+  // carries the LIGHT LEFT chip the way a broadcast bar carries its
+  // clock: always on, always draining. The big board below still
+  // counts it in numbers.
+  const frac = match.lightLeft().frac;
+  ctx.fillStyle = INK.creamCard;
+  ctx.beginPath(); ctx.roundRect(x0 + 14, y + 51, w - 28, 4, 2); ctx.fill();
+  ctx.fillStyle = frac < 0.12 ? INK.danger : INK.gold;
+  ctx.beginPath(); ctx.roundRect(x0 + 14, y + 51, Math.max(6, (w - 28) * frac), 4, 2); ctx.fill();
 }
 
 // drawLedgerStrip — the running evidence along the bottom edge of the pitch
@@ -131,7 +189,7 @@ function commentaryLine(m) {
   if (m.phase === 'goal' && m.goals.length) {
     const g = m.goals[m.goals.length - 1];
     const scorer = m.squads[g.team].find((p) => p.no === g.no);
-    const team = g.team === 0 ? 'KESTREL GOLD' : 'DOCKSIDE TEAL';
+    const team = g.team === 0 ? 'KESTREL GOLD' : 'DOCKSIDE RED';
     return `No.${g.no} ${wireSurname(scorer)} AT ${g.minute}' — ${team} ${m.score[0]}—${m.score[1]}${m.lightLeft().frac < 0.3 ? ', AND THE LIGHT IS NEARLY GONE' : ''}`;
   }
   if (b.owner && b.owner.isKeeper) return `${wireSurname(b.owner)} HOLDS IT — BOTH SIDES FALL BACK INTO SHAPE`;
@@ -148,14 +206,14 @@ function commentaryLine(m) {
   }
   return 'LOOSE BALL — BOTH SIDES CONVERGE ON IT';
 }
-function drawCommentary(ctx, match) {
+function drawCommentary(ctx, match, x0 = 190) {
   if (match.phase !== 'play' && match.phase !== 'goal') return;
-  ctx.fillStyle = 'rgba(6,14,12,0.82)';
-  ctx.beginPath(); ctx.roundRect(190, 736, 900, 24, 7); ctx.fill();
-  text(ctx, 'ROOF WIRE', 206, 752, { size: 11, weight: 700, color: '#f2b234' });
+  ctx.fillStyle = 'rgba(4,9,18,0.85)';
+  ctx.beginPath(); ctx.roundRect(x0, 736, 1090 - x0, 24, 7); ctx.fill();
+  text(ctx, 'ROOF WIRE', x0 + 16, 752, { size: 11, weight: 700, color: '#f2b234' });
   ctx.font = '700 11px Georgia, serif';
   const lw = ctx.measureText('ROOF WIRE').width;
-  text(ctx, commentaryLine(match), 218 + lw, 753, { size: 12.5, color: INK.cream });
+  text(ctx, commentaryLine(match), x0 + 28 + lw, 753, { size: 12.5, color: INK.cream });
 }
 
 // drawCallout — the sliding card that names the moment: gust, goal, denial
@@ -169,16 +227,20 @@ function drawCallout(ctx, match) {
     // v1.11: a goal gets an event slab, not a tab — in the R1 frames
     // our GOAL! was a 19px card the judge's sheet shrank to a smudge,
     // while every frame ranked around us fills its width with the
-    // moment. Same cream paper, same teal binding, at event scale.
-    paper(ctx, 250, 104, 780, 100, 12);
-    ctx.fillStyle = '#f2b234';
-    ctx.fillRect(268, 104, 744, 5);
-    text(ctx, c.title, 640, 158, { size: 44, weight: 700, align: 'center', color: INK.tealDeep });
-    text(ctx, c.sub, 640, 188, { size: 16.5, align: 'center' });
+    // moment. v1.12: the slab now runs near the frame's full width in
+    // the reference banner's manner — cream paper still ours, a red
+    // rule across its head for the scheme's accent, navy type at
+    // banner size. It sits lower than it did: the broadcast bar and
+    // the light board own the top of the frame now.
+    paper(ctx, 90, 140, 1100, 96, 12);
+    ctx.fillStyle = INK.danger;
+    ctx.fillRect(110, 140, 1060, 6);
+    text(ctx, c.title, 640, 198, { size: 50, weight: 700, align: 'center', color: INK.tealDeep });
+    text(ctx, c.sub, 640, 224, { size: 16.5, align: 'center' });
   } else {
-    paper(ctx, 415, 108, 450, 52, 10);
-    text(ctx, c.title, 640, 130, { size: 19, weight: 700, align: 'center', color: INK.tealDeep });
-    text(ctx, c.sub, 640, 150, { size: 12.5, align: 'center' });
+    paper(ctx, 415, 140, 450, 52, 10);
+    text(ctx, c.title, 640, 162, { size: 19, weight: 700, align: 'center', color: INK.tealDeep });
+    text(ctx, c.sub, 640, 182, { size: 12.5, align: 'center' });
   }
   ctx.restore();
 }
@@ -222,20 +284,40 @@ function drawRoster(ctx, match) {
     ctx.fillStyle = p.stamina < 25 ? INK.danger : INK.tealDeep;
     ctx.fillRect(1090, y + 5, 120 * (p.stamina / 100), 4);
     y += 42;
-    if (p !== match.squads[0][4]) { ctx.strokeStyle = 'rgba(49,117,101,0.35)'; ctx.beginPath(); ctx.moveTo(1066, y - 14); ctx.lineTo(1254, y - 14); ctx.stroke(); }
+    if (p !== match.squads[0][4]) { ctx.strokeStyle = 'rgba(21,44,78,0.35)'; ctx.beginPath(); ctx.moveTo(1066, y - 14); ctx.lineTo(1254, y - 14); ctx.stroke(); }
   }
   text(ctx, 'R — CLOSE SHEET', 1160, 458, { size: 10.5, align: 'center', color: INK.tealDeep, weight: 700 });
 }
 
 // drawMatchHUD — everything that rides over a live match
+// drawStrikerCard — the staged frame's player card: in a demo there is
+// no hand on any man, but the frame still names its actor — the man
+// who just struck the ball, with his real stamina at the instant.
+// Presentation only; the numbers are read off the match's own state.
+function drawStrikerCard(ctx, p) {
+  if (!p) return;
+  paper(ctx, 10, 648, 226, 118, 10);
+  text(ctx, `No.${p.no}  ${p.name.toUpperCase()}`, 24, 674, { size: 16.5, weight: 700 });
+  text(ctx, `${p.role} · ${p.team === 0 ? 'KESTREL GOLD' : 'DOCKSIDE RED'}`, 24, 694, { size: 12.5, color: INK.tealDeep, weight: 700 });
+  ctx.fillStyle = INK.creamCard;
+  ctx.beginPath(); ctx.roundRect(24, 704, 196, 11, 5); ctx.fill();
+  ctx.fillStyle = p.stamina < 25 ? INK.danger : p.stamina > 50 ? INK.tealDeep : '#b9821e';
+  ctx.beginPath(); ctx.roundRect(24, 704, Math.max(8, 196 * (p.stamina / 100)), 11, 5); ctx.fill();
+  text(ctx, `STAMINA ${Math.round(p.stamina)}`, 24, 732, { size: 12, weight: 700 });
+  text(ctx, p.stamina < 25 ? 'STRUCK IT ON EMPTY LEGS — VOSS OFF HER LINE' : 'STRUCK THE LOB — VOSS OFF HER LINE', 24, 752, { size: 10.5, weight: 700, color: INK.tealDeep });
+}
+
 export function drawMatchHUD(ctx, ui, view) {
   const { match, charge } = view;
-  drawLightBoard(ctx, match, 640, 6, 520);
-  drawScoreStrip(ctx, match, 640, 70, 520);
+  drawBroadcastBar(ctx, match, 640, 6, 940);
+  drawLightBoard(ctx, match, 640, 70, 560);
   drawLedgerStrip(ctx, match);
-  drawCommentary(ctx, match);
+  // the Wire starts clear of the player card when one is up (v1.13:
+  // the card and the commentary's first word used to share a corner)
+  drawCommentary(ctx, match, (match.humanTeam >= 0 || view.carryCard) ? 250 : 190);
   drawCallout(ctx, match);
   if (match.humanTeam >= 0) drawPlayerCard(ctx, match, charge);
+  else if (view.carryCard) drawStrikerCard(ctx, view.carryCard);
   if (view.rosterOpen) drawRoster(ctx, match);
   // the keys hint rides on a tab of dark glass at the ledger's right end:
   // bare cream letters drowned where the strip's cream paper ran beneath
@@ -243,67 +325,127 @@ export function drawMatchHUD(ctx, ui, view) {
   const hint = 'TAB SWITCH · R TEAM SHEET · ESC MENU';
   ctx.font = '700 10.5px Georgia, serif';
   const hintW = ctx.measureText(hint).width;
-  ctx.fillStyle = 'rgba(6,14,12,0.8)';
+  ctx.fillStyle = 'rgba(4,9,18,0.85)';
   ctx.beginPath(); ctx.roundRect(1270 - hintW - 18, 774, hintW + 18, 20, 6); ctx.fill();
   text(ctx, hint, 1261, 788, { size: 10.5, align: 'right', color: INK.cream, weight: 700 });
 }
 
-// drawMenu — the front door: the stake, the light, the woman to beat
+// mechCard — one numbered mechanic card on the cover: a red number
+// badge, the mechanic's name, what it costs or promises in plain
+// words, and a small diagram drawn for the card alone
+function mechCard(ctx, x, y, w, no, title, lines, diagram) {
+  paper(ctx, x, y, w, 114, 12);
+  ctx.fillStyle = INK.danger;
+  ctx.beginPath(); ctx.arc(x + 30, y + 30, 15, 0, Math.PI * 2); ctx.fill();
+  text(ctx, `${no}`, x + 30, y + 37, { size: 17, weight: 700, align: 'center', color: INK.cream });
+  text(ctx, title, x + 54, y + 37, { size: 16, weight: 700 });
+  lines.forEach((ln, i) => text(ctx, ln, x + 18, y + 64 + i * 17, { size: 12 }));
+  diagram(ctx, x + w - 76, y + 14);
+}
+
+// drawMenu — the front door: the stake, the light, the woman to beat.
+// v1.12: rebuilt in the reference final's banner manner (info strip,
+// giant cream display title). v1.13: the cover takes the reference
+// cover's whole structure — three numbered mechanic cards with their
+// own diagrams, the two club cards with one side selected, the mode
+// selector and the red way in — with every word, number and diagram
+// the harbour's own.
 export function drawMenu(ctx, ui, view) {
   const { match, windLabel, time } = view;
-  drawLightBoard(ctx, match, 640, 8, 560);
-  // the title sheet
-  paper(ctx, 36, 128, 486, 468, 14);
-  text(ctx, 'HARBOUR LIGHTS', 60, 196, { size: 47, weight: 700 });
-  text(ctx, '5v5 ROOFTOP FUTSAL — THE LAST FERRY FINAL', 60, 226, { size: 15.5, weight: 700, color: INK.tealDeep });
-  const after = wrapText(ctx, STAKE, 60, 262, 438, 23, { size: 16.5, weight: 700 });
-  text(ctx, 'Kestrel Gold (you) vs Dockside Teal, on a roof above the harbour.', 60, after + 6, { size: 14 });
-  text(ctx, 'Two halves of 45. The harbour wind bends every pass.', 60, after + 28, { size: 14 });
-  text(ctx, 'Sprint and the legs go; shape the move, then finish it.', 60, after + 50, { size: 14 });
-  ui.button(ctx, 'play', 60, 420, 438, 52, 'PLAY THE FINAL', { primary: true, size: 20 });
-  ui.button(ctx, 'demo', 60, 484, 210, 44, 'WATCH A DEMO');
-  ui.button(ctx, 'howto', 288, 484, 210, 44, 'HOW TO PLAY');
-  ui.button(ctx, 'wind', 60, 540, 438, 42, `WIND TONIGHT: ${windLabel.toUpperCase()} — TAP TO CHANGE`);
-  // the one to beat
-  paper(ctx, 758, 128, 486, 468, 14);
-  text(ctx, 'THE ONE TO BEAT', 782, 162, { size: 14, weight: 700, color: INK.tealDeep });
-  drawPlayerFigure(ctx, 1001, 268, 3.1, {
+  // the top strip: the final's facts, small cream caps on navy
+  ctx.fillStyle = '#04070f';
+  ctx.fillRect(0, 0, 1280, 32);
+  text(ctx, '★ THE LAST FERRY FINAL', 16, 21, { size: 11.5, weight: 700, color: INK.cream });
+  text(ctx, '5v5 SQUADS · TWO 45-SECOND HALVES · 3 TACTIC CARDS · A WIND THAT BENDS EVERY PASS', 1264, 21, { size: 11.5, weight: 700, align: 'right', color: INK.cream });
+  ctx.fillStyle = INK.gold;
+  ctx.fillRect(0, 32, 1280, 2);
+  // a dusk band behind the title, so the cream display type stands on
+  // dark harbour and never on the crowd
+  ctx.fillStyle = 'rgba(4,8,17,0.62)';
+  ctx.fillRect(0, 34, 1280, 176);
+  text(ctx, 'HARBOUR LIGHTS', 640, 116, { size: 84, weight: 700, align: 'center', color: INK.cream });
+  text(ctx, '5v5 ROOFTOP FUTSAL — THE LAST FERRY FINAL', 640, 146, { size: 15.5, weight: 700, align: 'center', color: INK.gold });
+  wrapText(ctx, STAKE, 640, 176, 980, 20, { size: 14, weight: 700, align: 'center', color: INK.cream });
+  drawLightBoard(ctx, match, 640, 222, 560);
+  // the three mechanics, numbered, each with its own small diagram
+  mechCard(ctx, 36, 292, 389, 1, 'LIGHT LEFT IS THE CLOCK',
+    ['The last ferry\u2019s engines power the', 'floodlights. The bar drains with the', '90:00 — empty bar, dark roof.'],
+    (c, dx, dy) => {   // a lamp over a draining bar
+      c.strokeStyle = INK.tealDeep; c.lineWidth = 2;
+      c.beginPath(); c.moveTo(dx + 26, dy + 6); c.lineTo(dx + 26, dy + 16); c.stroke();
+      c.fillStyle = INK.gold;
+      c.beginPath(); c.arc(dx + 26, dy + 22, 6, 0, Math.PI * 2); c.fill();
+      c.strokeStyle = INK.tealDeep;
+      c.beginPath(); c.roundRect(dx + 2, dy + 36, 48, 8, 4); c.stroke();
+      c.fillStyle = INK.danger;
+      c.beginPath(); c.roundRect(dx + 4, dy + 38, 14, 4, 2); c.fill();
+    });
+  mechCard(ctx, 445, 292, 389, 2, 'LOB THE KEEPER',
+    ['Voss catches everything below z 2.2,', 'and reads a shot 0.22s early. The lob', 'climbs to z 3.4 — over her, or not at all.'],
+    (c, dx, dy) => {   // the arc over a keeper, a goal behind her
+      c.strokeStyle = INK.tealDeep; c.lineWidth = 2;
+      c.beginPath(); c.moveTo(dx + 44, dy + 4); c.lineTo(dx + 44, dy + 34); c.stroke();
+      c.beginPath(); c.moveTo(dx + 44, dy + 4); c.lineTo(dx + 54, dy + 4); c.stroke();
+      c.strokeStyle = INK.danger; c.setLineDash([3, 3]);
+      c.beginPath(); c.moveTo(dx + 2, dy + 34); c.quadraticCurveTo(dx + 22, dy - 4, dx + 46, dy + 12); c.stroke();
+      c.setLineDash([]);
+      c.fillStyle = INK.gold;
+      c.beginPath(); c.arc(dx + 2, dy + 34, 3, 0, Math.PI * 2); c.fill();
+      c.fillStyle = '#6a48a0';
+      c.beginPath(); c.arc(dx + 38, dy + 30, 4.5, 0, Math.PI * 2); c.fill();
+    });
+  mechCard(ctx, 855, 292, 389, 3, 'TACTICS, PRICED IN LEGS',
+    ['Three half-time cards, real numbers:', 'press +40%, hold shape +15 stamina,', 'all-out throws the shape 9 forward.'],
+    (c, dx, dy) => {   // three chips, the middle one played
+      ['P', 'H', 'A'].forEach((ch, i) => {
+        c.fillStyle = i === 1 ? INK.danger : INK.creamCard;
+        c.strokeStyle = INK.tealDeep; c.lineWidth = 1.6;
+        c.beginPath(); c.roundRect(dx + i * 18, dy + 8 + (i === 1 ? 6 : 0), 16, 22, 3); c.fill(); c.stroke();
+        text(c, ch, dx + i * 18 + 8, dy + 24 + (i === 1 ? 6 : 0), { size: 10, weight: 700, align: 'center', color: i === 1 ? INK.cream : INK.brownInk });
+      });
+    });
+  // the two sides, as club cards — yours carries the selection
+  paper(ctx, 36, 418, 590, 276, 14);
+  text(ctx, 'THE TWO SIDES', 60, 446, { size: 13, weight: 700, color: INK.tealDeep });
+  for (const [t, cy, tag, tagFill, note] of [
+    [0, 458, 'YOUR SIDE — SELECTED', INK.danger, 'HALE · LIND · VANN · TANNEN · MERCER'],
+    [1, 554, 'THE OPPOSITION', INK.tealDeep, 'BAAS · IJZER · DEKKER · MURREN — VOSS IN GOAL'],
+  ]) {
+    ctx.fillStyle = INK.creamCard;
+    ctx.strokeStyle = INK.tealDeep; ctx.lineWidth = 1.8;
+    ctx.beginPath(); ctx.roundRect(60, cy, 542, 84, 10); ctx.fill(); ctx.stroke();
+    drawShield(ctx, 76, cy + 18, 36, 46, t === 0 ? INK.gold : TEAMS[1].shirt, t === 0 ? 'K' : 'D', t === 0 ? INK.tealDeep : INK.cream);
+    text(ctx, TEAMS[t].name, 128, cy + 38, { size: 19, weight: 700 });
+    text(ctx, note, 128, cy + 62, { size: 11.5, weight: 700, color: INK.tealDeep });
+    ctx.fillStyle = tagFill;
+    ctx.beginPath(); ctx.roundRect(432, cy + 12, 156, 22, 11); ctx.fill();
+    text(ctx, tag, 510, cy + 27, { size: 10, weight: 700, align: 'center', color: INK.cream });
+  }
+  text(ctx, 'You play Gold. Shape a move past Voss and the roof is yours.', 60, 678, { size: 13.5, weight: 700 });
+  // the one to beat, and the mode you meet her in
+  paper(ctx, 650, 418, 594, 276, 14);
+  text(ctx, 'THE ONE TO BEAT', 674, 446, { size: 13, weight: 700, color: INK.tealDeep });
+  drawPlayerFigure(ctx, 724, 566, 2.1, {
     shirt: TEAMS[1].keeperShirt, shorts: TEAMS[1].shorts, trim: TEAMS[1].trim, no: 1,
     keeper: true, voss: true, captain: true, face: -Math.PI / 2, runPhase: 0,
     dive: 0, celebrate: false, time, skin: skinFor(1, 1), hair: '#20242c', numberInk: '#f6f0e2',
   });
-  text(ctx, 'MAREN VOSS', 1001, 316, { size: 27, weight: 700, align: 'center' });
-  text(ctx, 'DOCKSIDE CAPTAIN & KEEPER', 1001, 340, { size: 13.5, weight: 700, align: 'center', color: INK.tealDeep });
-  text(ctx, `“${VOSS_LINE}”`, 1001, 372, { size: 18, weight: 700, align: 'center' });
-  text(ctx, 'She catches anything struck below her reach and reads', 1001, 404, { size: 14, align: 'center' });
-  text(ctx, 'a shot a quarter-second before it leaves your boot.', 1001, 424, { size: 14, align: 'center' });
-  text(ctx, 'Beat her with the lob (I) over her line — or a finish', 1001, 452, { size: 14, align: 'center' });
-  text(ctx, 'placed where her dive cannot reach.', 1001, 472, { size: 14, align: 'center' });
-  ctx.strokeStyle = INK.tealBind; ctx.lineWidth = 1.4;
-  ctx.beginPath(); ctx.moveTo(800, 496); ctx.lineTo(1202, 496); ctx.stroke();
-  text(ctx, 'FULL SIDES ON THE TEAM SHEET — PRESS PLAY, THEN READ THEM', 1001, 524, { size: 11.5, weight: 700, align: 'center', color: INK.tealDeep });
-  // the shape of the final, and the choice that waits at half time, on
-  // one cream strip under the two sheets: scale on the left, the three
-  // tactic cards as the priced choices they are on the right
-  paper(ctx, 36, 608, 1208, 86, 12);
-  text(ctx, 'THE SHAPE OF THE FINAL', 60, 638, { size: 13, weight: 700, color: INK.tealDeep });
-  text(ctx, '5v5 · TWO 45-SECOND HALVES · LIGHT LEFT IS THE CLOCK', 60, 664, { size: 13.5, weight: 700 });
-  text(ctx, 'YOUR HALF-TIME CARDS, PRICED →', 60, 686, { size: 11, weight: 700, color: INK.tealDeep });
-  const minis = [
-    ['PRESS HIGH', '+40% PRESSURE — LEGS PAY'],
-    ['HOLD SHAPE', '+15 STAMINA BACK, AT ONCE'],
-    ['ALL-OUT ATTACK', 'THE SHAPE THROWS FORWARD'],
-  ];
-  minis.forEach(([name, sub], i) => {
-    const x = 512 + i * 240;
-    ctx.fillStyle = INK.creamCard;
-    ctx.strokeStyle = INK.tealDeep; ctx.lineWidth = 1.8;
-    ctx.beginPath(); ctx.roundRect(x, 622, 224, 58, 9); ctx.fill(); ctx.stroke();
-    text(ctx, name, x + 112, 649, { size: 15, weight: 700, align: 'center' });
-    text(ctx, sub, x + 112, 669, { size: 10.5, weight: 700, align: 'center', color: INK.tealDeep });
-  });
-  text(ctx, 'KEYS: WASD MOVE · J PASS · K THROUGH · HOLD L SHOOT · I LOB · SHIFT SPRINT', 640, 712, { size: 13, weight: 700, align: 'center', color: INK.cream });
-  text(ctx, 'ON IPAD: LEFT STICK TO MOVE, BUTTONS TO PASS, SHOOT AND LOB', 640, 748, { size: 12, align: 'center', color: 'rgba(246,240,226,0.8)' });
+  text(ctx, 'MAREN VOSS', 772, 488, { size: 23, weight: 700 });
+  text(ctx, 'DOCKSIDE CAPTAIN & KEEPER', 772, 510, { size: 12, weight: 700, color: INK.tealDeep });
+  text(ctx, `“${VOSS_LINE}”`, 772, 540, { size: 16.5, weight: 700 });
+  text(ctx, 'She catches anything struck below her reach and reads', 772, 564, { size: 13 });
+  text(ctx, 'a shot a quarter-second early — the lob is the answer.', 772, 584, { size: 13 });
+  text(ctx, 'MATCH MODE', 674, 618, { size: 11.5, weight: 700, color: INK.tealDeep });
+  ui.button(ctx, 'play', 674, 628, 268, 46, 'PLAY THE FINAL', { primary: true, size: 16.5 });
+  ui.button(ctx, 'demo', 954, 628, 266, 46, 'WATCH A DEMO', { size: 16.5 });
+  // the shape strip: the final's scale on the left, the night's two
+  // remaining choices — the wind and the lessons — as small buttons
+  paper(ctx, 36, 706, 1208, 38, 10);
+  text(ctx, 'THE SHAPE OF THE FINAL — 5v5 · TWO 45-SECOND HALVES · LIGHT LEFT IS THE CLOCK · FULL SIDES ON THE TEAM SHEET', 56, 731, { size: 12.5, weight: 700 });
+  ui.button(ctx, 'wind', 880, 711, 224, 28, `WIND: ${windLabel.toUpperCase()} — CHANGE`, { size: 10.5 });
+  ui.button(ctx, 'howto', 1112, 711, 116, 28, 'HOW TO PLAY', { size: 10.5 });
+  text(ctx, 'KEYS: WASD MOVE · J PASS · K THROUGH · HOLD L SHOOT · I LOB · SHIFT SPRINT', 640, 764, { size: 12.5, weight: 700, align: 'center', color: INK.cream });
+  text(ctx, 'ON IPAD: LEFT STICK TO MOVE, BUTTONS TO PASS, SHOOT AND LOB', 640, 786, { size: 11, align: 'center', color: 'rgba(246,240,226,0.8)' });
 }
 
 // drawLineup — the team sheets, read before kick-off
@@ -314,7 +456,7 @@ export function drawLineup(ctx, ui, view) {
   text(ctx, `WIND TONIGHT: ${windLabel.toUpperCase()} — IT WILL BEND YOUR PASSES. WATCH THE CORNER FLAGS.`, 640, 156, { size: 13, weight: 700, align: 'center', color: INK.tealDeep });
   for (let t = 0; t < 2; t++) {
     const x = t === 0 ? 216 : 676;
-    text(ctx, t === 0 ? 'KESTREL GOLD — YOU' : 'DOCKSIDE TEAL', x, 200, { size: 19, weight: 700, color: t === 0 ? '#8a6414' : INK.tealDeep });
+    text(ctx, t === 0 ? 'KESTREL GOLD — YOU' : 'DOCKSIDE RED', x, 200, { size: 19, weight: 700, color: t === 0 ? '#8a6414' : INK.tealDeep });
     let y = 238;
     for (const p of match.squads[t]) {
       ctx.fillStyle = p.isKeeper ? TEAMS[t].keeperShirt : TEAMS[t].shirt;
@@ -362,7 +504,7 @@ export function drawTacticCard(ctx, ui, match) {
   paper(ctx, 300, 218, 680, 372, 14);
   text(ctx, d.reason, 640, 264, { size: 27, weight: 700, align: 'center' });
   const s = match.score;
-  text(ctx, `KESTREL GOLD ${s[0]} — ${s[1]} DOCKSIDE TEAL · LIGHT LEFT ${match.lightLeft().text}`, 640, 292, { size: 14.5, weight: 700, align: 'center', color: INK.tealDeep });
+  text(ctx, `KESTREL GOLD ${s[0]} — ${s[1]} DOCKSIDE RED · LIGHT LEFT ${match.lightLeft().text}`, 640, 292, { size: 14.5, weight: 700, align: 'center', color: INK.tealDeep });
   if (d.reason === 'HALF TIME') {
     text(ctx, 'VOSS IS STILL WAITING. LOB HER, OR BEAT HER CLEAN.', 640, 326, { size: 16, weight: 700, align: 'center', color: INK.danger });
   } else {
@@ -389,16 +531,160 @@ export function drawTacticCard(ctx, ui, match) {
   text(ctx, 'THE CARD APPLIES AT ONCE — THE OTHER MANAGER HAS ALREADY CHOSEN', 640, 540, { size: 11.5, weight: 700, align: 'center', color: INK.tealDeep });
 }
 
-// drawFulltime — the ledger: who scored, what the numbers say, what Voss did
-export function drawFulltime(ctx, ui, match) {
-  ctx.fillStyle = 'rgba(4,10,14,0.45)';
+// drawBlueprint — v1.13: the half-time decision gets the dugout's whole
+// board, in the reference final's blueprint manner — the shape drawn on
+// a blue pitch with the plan's passing lanes dashed across it, a rail
+// of telemetry read off the match's own tracked stats, the shape
+// listed, the three real tactic cards as the mentality choice, and
+// the five men's legs as the bench a rooftop has. It is a real screen
+// of the game: at half time in a played match this is what comes up,
+// and the cards on it are the same buttons the modal used.
+export function drawBlueprint(ctx, ui, match) {
+  const [a, b] = match.stats;
+  const tot = a.possT + b.possT || 1;
+  const pa = Math.round((a.possT / tot) * 100);
+  const accA = a.passTry ? Math.round((a.passDone / a.passTry) * 100) : 100;
+  const accB = b.passTry ? Math.round((b.passDone / b.passTry) * 100) : 100;
+  ctx.fillStyle = '#0c1e3a';
   ctx.fillRect(0, 0, 1280, 800);
-  paper(ctx, 290, 92, 700, 616, 14);
-  text(ctx, 'FULL TIME — THE FERRY SAILS', 640, 138, { size: 25, weight: 700, align: 'center' });
+  ctx.strokeStyle = 'rgba(246,240,226,0.05)';
+  ctx.lineWidth = 1;
+  for (let gx = 40; gx < 1280; gx += 40) { ctx.beginPath(); ctx.moveTo(gx, 0); ctx.lineTo(gx, 800); ctx.stroke(); }
+  for (let gy = 40; gy < 800; gy += 40) { ctx.beginPath(); ctx.moveTo(0, gy); ctx.lineTo(1280, gy); ctx.stroke(); }
+  // the header: what this room is, and where the match stands
+  text(ctx, 'TACTICAL DUGOUT · PLAYBOOK BLUEPRINT', 48, 40, { size: 12.5, weight: 700, color: INK.gold });
+  text(ctx, 'KESTREL GOLD vs DOCKSIDE RED — HALF TIME', 48, 74, { size: 26, weight: 700, color: INK.cream });
+  text(ctx, 'VOSS IS STILL WAITING. LOB HER, OR BEAT HER CLEAN.', 48, 100, { size: 13, weight: 700, color: '#e2603f' });
   const s = match.score;
-  text(ctx, `${s[0]} — ${s[1]}`, 640, 196, { size: 52, weight: 700, align: 'center' });
-  const verdict = s[0] > s[1] ? 'KESTREL GOLD TAKE THE ROOFTOP' : s[1] > s[0] ? 'DOCKSIDE TEAL TAKE THE ROOFTOP' : 'SHARED UNDER THE LIGHTS';
-  text(ctx, verdict, 640, 228, { size: 17, weight: 700, align: 'center', color: INK.tealDeep });
+  text(ctx, `${s[0]} — ${s[1]}`, 1232, 58, { size: 30, weight: 700, align: 'right', color: INK.cream });
+  text(ctx, `LIGHT LEFT ${match.lightLeft().text}`, 1232, 84, { size: 13, weight: 700, align: 'right', color: INK.gold });
+  // the blueprint pitch: both shapes at their stations, our plan dashed
+  const PX = 48, PY = 122, PW = 744, PH = 452;
+  ctx.fillStyle = '#10294d';
+  ctx.fillRect(PX, PY, PW, PH);
+  ctx.strokeStyle = 'rgba(246,240,226,0.75)';
+  ctx.lineWidth = 2;
+  ctx.strokeRect(PX + 16, PY + 16, PW - 32, PH - 32);
+  ctx.setLineDash([7, 6]);
+  ctx.beginPath(); ctx.moveTo(PX + PW / 2, PY + 16); ctx.lineTo(PX + PW / 2, PY + PH - 16); ctx.stroke();
+  ctx.beginPath(); ctx.arc(PX + PW / 2, PY + PH / 2, 52, 0, Math.PI * 2); ctx.stroke();
+  ctx.strokeRect(PX + 16, PY + PH / 2 - 78, 86, 156);
+  ctx.strokeRect(PX + PW - 102, PY + PH / 2 - 78, 86, 156);
+  ctx.setLineDash([]);
+  const node = (hx, hy) => ({ x: PX + 16 + (hx / 105) * (PW - 32), y: PY + 16 + (hy / 68) * (PH - 32) });
+  // the plan's lanes: through Tannen, out to Mercer, the lob lane last
+  const lane = (from, to, bend = 0) => {
+    const p = node(...from), q = node(...to);
+    ctx.strokeStyle = 'rgba(242,178,52,0.85)';
+    ctx.lineWidth = 2.2;
+    ctx.setLineDash([8, 6]);
+    ctx.beginPath();
+    ctx.moveTo(p.x, p.y);
+    ctx.quadraticCurveTo((p.x + q.x) / 2, (p.y + q.y) / 2 + bend, q.x, q.y);
+    ctx.stroke();
+    ctx.setLineDash([]);
+    const mx = (p.x + q.x) / 2, my = (p.y + q.y) / 2 + bend;
+    const ang = Math.atan2(q.y - my, q.x - mx);
+    ctx.fillStyle = 'rgba(242,178,52,0.9)';
+    ctx.beginPath();
+    ctx.moveTo(q.x, q.y);
+    ctx.lineTo(q.x - 10 * Math.cos(ang - 0.42), q.y - 10 * Math.sin(ang - 0.42));
+    ctx.lineTo(q.x - 10 * Math.cos(ang + 0.42), q.y - 10 * Math.sin(ang + 0.42));
+    ctx.closePath(); ctx.fill();
+  };
+  lane([26, 17], [46, 34], -18);
+  lane([26, 51], [46, 34], 18);
+  lane([46, 34], [63, 34], -10);
+  lane([63, 34], [97, 30], -34);
+  for (let t = 0; t < 2; t++) {
+    for (const sq of TEAMS[t].squad) {
+      const p = node(...sq.home);
+      ctx.fillStyle = t === 0 ? INK.gold : TEAMS[1].shirt;
+      ctx.beginPath(); ctx.arc(p.x, p.y, 15, 0, Math.PI * 2); ctx.fill();
+      ctx.strokeStyle = INK.cream; ctx.lineWidth = 1.6; ctx.stroke();
+      text(ctx, `${sq.no}`, p.x, p.y + 6, { size: 14, weight: 700, align: 'center', color: t === 0 ? INK.tealDeep : INK.cream });
+      if ((t === 0 && (sq.no === 9 || sq.no === 8)) || (t === 1 && sq.no === 1)) {
+        text(ctx, sq.name.split(' ').pop(), p.x, p.y + 32, { size: 10.5, weight: 700, align: 'center', color: INK.cream });
+      }
+    }
+  }
+  text(ctx, 'THE PLAN — TRIANGLES THROUGH TANNEN · MERCER RUNS THE LAST LANE · THE LOB FINISHES OVER VOSS', PX + 4, PY + PH + 30, { size: 12.5, weight: 700, color: INK.cream });
+  const halfGoals = match.goals.map((g) => `${g.minute}' ${(g.name.split(' ').pop() ?? g.name).toUpperCase()}`).join('  ·  ');
+  text(ctx, halfGoals ? `FIRST-HALF GOALS — ${halfGoals}` : 'FIRST-HALF GOALS — NONE; THE KEEPERS OWNED IT', PX + 4, PY + PH + 56, { size: 12.5, weight: 700, color: INK.gold });
+  // the right rail: telemetry, shape, mentality, legs
+  const RX = 824;
+  text(ctx, 'MATCH TELEMETRY — FIRST HALF', RX, 140, { size: 13, weight: 700, color: INK.gold });
+  const rows = [
+    ['POSSESSION', `${pa}% — ${100 - pa}%`],
+    ['SHOTS', `${a.shots} — ${b.shots}`],
+    ['PASSES LANDED', `${a.passDone} — ${b.passDone}`],
+    ['PASS ACCURACY', `${accA}% — ${accB}%`],
+    ['SAVES', `${a.saves} — ${b.saves}`],
+  ];
+  rows.forEach(([label, val], i) => {
+    const y = 168 + i * 22;
+    text(ctx, label, RX, y, { size: 12.5, weight: 700, color: 'rgba(246,240,226,0.75)' });
+    text(ctx, val, 1244, y, { size: 13.5, weight: 700, align: 'right', color: INK.cream });
+  });
+  ctx.strokeStyle = 'rgba(246,240,226,0.3)'; ctx.lineWidth = 1;
+  ctx.beginPath(); ctx.moveTo(RX, 278); ctx.lineTo(1244, 278); ctx.stroke();
+  text(ctx, 'OUR SHAPE — 1-2-1-1', RX, 304, { size: 13, weight: 700, color: INK.gold });
+  const shapeLines = [
+    '1 · BRAM HALE — GOAL',
+    '2 · OSKAR LIND · PIET VANN — THE BACK',
+    '1 · ELIAS TANNEN — THE MIDDLE',
+    '1 · KIAN MERCER — THE FRONT',
+  ];
+  shapeLines.forEach((ln, i) => text(ctx, ln, RX, 328 + i * 20, { size: 12.5, color: INK.cream }));
+  text(ctx, 'TEAM MENTALITY — THE HALF-TIME CARDS', RX, 424, { size: 13, weight: 700, color: INK.gold });
+  const d = match.pendingDecision;
+  const cards = [
+    ['press', 'PRESS HIGH', TACTICS.press.blurb],
+    ['hold', 'HOLD SHAPE', TACTICS.hold.blurb],
+    ['allout', 'ALL-OUT ATTACK', TACTICS.allout.blurb],
+  ];
+  cards.forEach(([id, name, blurb], i) => {
+    const y = 436 + i * 58;
+    const current = d && match.tactic[d.team] && match.tactic[d.team].id === id;
+    ctx.fillStyle = current ? '#f2b234' : INK.cream;
+    ctx.beginPath(); ctx.roundRect(RX, y, 420, 50, 9); ctx.fill();
+    ctx.strokeStyle = INK.gold; ctx.lineWidth = current ? 3 : 1.4; ctx.stroke();
+    text(ctx, name, RX + 14, y + 22, { size: 14.5, weight: 700, color: INK.brownInk });
+    text(ctx, blurb, RX + 14, y + 42, { size: 11, color: INK.brownInk });
+    if (current) text(ctx, 'CURRENT', 1232, y + 22, { size: 10.5, weight: 700, align: 'right', color: INK.brownInk });
+    if (d) ui.buttons.push({ id: `tactic-${id}`, x: RX, y, w: 420, h: 50 });
+  });
+  text(ctx, 'THE FIVE — LEGS LEFT (NO BENCH ON A ROOFTOP)', RX, 630, { size: 12, weight: 700, color: INK.gold });
+  match.squads[0].forEach((p, i) => {
+    const y = 652 + i * 16;
+    text(ctx, `No.${p.no} ${(p.name.split(' ').pop() ?? p.name).toUpperCase()}`, RX, y, { size: 11, color: INK.cream });
+    ctx.fillStyle = 'rgba(246,240,226,0.25)';
+    ctx.fillRect(RX + 130, y - 8, 190, 7);
+    ctx.fillStyle = p.stamina < 25 ? INK.danger : INK.gold;
+    ctx.fillRect(RX + 130, y - 8, 190 * (p.stamina / 100), 7);
+    text(ctx, `${Math.round(p.stamina)}`, 1244, y, { size: 11, weight: 700, align: 'right', color: INK.cream });
+  });
+  // the way back in: in a played match a card click resumes at once
+  paper(ctx, 48, 724, 1184, 52, 10);
+  text(ctx, d ? 'CHOOSE A CARD — THE SECOND HALF STARTS THE MOMENT YOU DO' : 'HALF TIME — THE SECOND HALF FOLLOWS', 640, 750, { size: 15, weight: 700, align: 'center', color: INK.tealDeep });
+  text(ctx, 'THE OTHER MANAGER HAS ALREADY CHOSEN', 640, 768, { size: 10, weight: 700, align: 'center', color: INK.tealDeep });
+}
+
+// drawFulltime — the ledger: who scored, what the numbers say, what Voss
+// did. v1.12: the frame is split the way the reference final splits it —
+// the cream ledger stands on the left and the pitch, the goal and the
+// departing ferry stay in view on the right, under the same broadcast
+// bar the match was played under
+export function drawFulltime(ctx, ui, match) {
+  ctx.fillStyle = 'rgba(3,7,13,0.42)';
+  ctx.fillRect(0, 0, 1280, 800);
+  drawBroadcastBar(ctx, match, 640, 6, 940);
+  paper(ctx, 36, 92, 640, 616, 14);
+  text(ctx, 'FULL TIME — THE FERRY SAILS', 356, 132, { size: 25, weight: 700, align: 'center' });
+  const s = match.score;
+  text(ctx, `${s[0]} — ${s[1]}`, 356, 188, { size: 50, weight: 700, align: 'center' });
+  const verdict = s[0] > s[1] ? 'KESTREL GOLD TAKE THE ROOFTOP' : s[1] > s[0] ? 'DOCKSIDE RED TAKE THE ROOFTOP' : 'SHARED UNDER THE LIGHTS';
+  text(ctx, verdict, 356, 218, { size: 17, weight: 700, align: 'center', color: INK.tealDeep });
   // the photo-finish, named while the ledger is short enough to hold it:
   // a game settled (or levelled) by a goal in the last of the light says
   // so in one line, readable before any row of the ledger is read
@@ -406,24 +692,30 @@ export function drawFulltime(ctx, ui, match) {
   const margin = Math.abs(s[0] - s[1]);
   const photo = lastGoal && match.goals.length <= 5 && margin <= 1 && lastGoal.minute >= 75
     && (margin === 0 || lastGoal.team === (s[0] > s[1] ? 0 : 1));
-  let y = 262;
+  // v1.13: the ledger rates its own night, in stars, out of the night's
+  // real events — a crowded scoresheet, a finish in the last of the
+  // light, and a keeper who kept saying no are what earn them
+  const stars = Math.min(5, 2 + (match.goals.length >= 3 ? 1 : 0) + (photo ? 1 : 0) + (match.vossSaves >= 2 ? 1 : 0));
+  text(ctx, 'MATCH RATING', 296, 242, { size: 11.5, weight: 700, align: 'right', color: INK.tealDeep });
+  text(ctx, '★'.repeat(stars) + '☆'.repeat(5 - stars), 306, 244, { size: 16, weight: 700, color: '#b9821e' });
+  let y = 272;
   if (photo) {
     const verb = margin === 0 ? 'LEVELLED' : 'DECIDED';
-    text(ctx, `${verb} AT ${lastGoal.minute}' — No.${lastGoal.no} ${lastGoal.name}, IN THE LAST OF THE LIGHT`, 640, 254, { size: 14.5, weight: 700, align: 'center', color: INK.danger });
-    y += 26;
+    text(ctx, `${verb} AT ${lastGoal.minute}' — No.${lastGoal.no} ${lastGoal.name}, IN THE LAST OF THE LIGHT`, 356, y, { size: 13, weight: 700, align: 'center', color: INK.danger });
+    y += 25;
   }
   if (match.goals.length === 0) {
-    text(ctx, 'NO GOALS — THE KEEPERS OWNED THE NIGHT', 640, y, { size: 14.5, align: 'center' });
-    y += 26;
+    text(ctx, 'NO GOALS — THE KEEPERS OWNED THE NIGHT', 356, y, { size: 14.5, align: 'center' });
+    y += 25;
   }
   for (const g of match.goals) {
-    text(ctx, `${g.minute}'  No.${g.no} ${g.name}`, 360, y, { size: 15.5 });
-    text(ctx, g.team === 0 ? 'KESTREL GOLD' : 'DOCKSIDE TEAL', 920, y, { size: 13, weight: 700, align: 'right', color: INK.tealDeep });
-    y += 24;
+    text(ctx, `${g.minute}'  No.${g.no} ${g.name}`, 76, y, { size: 15 });
+    text(ctx, g.team === 0 ? 'KESTREL GOLD' : 'DOCKSIDE RED', 636, y, { size: 12.5, weight: 700, align: 'right', color: INK.tealDeep });
+    y += 23;
   }
   ctx.strokeStyle = INK.tealBind; ctx.lineWidth = 1.4;
-  ctx.beginPath(); ctx.moveTo(330, y + 2); ctx.lineTo(950, y + 2); ctx.stroke();
-  y += 34;
+  ctx.beginPath(); ctx.moveTo(76, y + 2); ctx.lineTo(636, y + 2); ctx.stroke();
+  y += 32;
   const [a, b] = match.stats;
   const tot = a.possT + b.possT || 1;
   const rows = [
@@ -434,18 +726,46 @@ export function drawFulltime(ctx, ui, match) {
     ['SAVES', `${a.saves}`, `${b.saves}`],
   ];
   for (const [label, va, vb] of rows) {
-    text(ctx, label, 360, y, { size: 14, weight: 700, color: INK.tealDeep });
-    text(ctx, va, 700, y, { size: 14.5, align: 'right' });
-    text(ctx, vb, 920, y, { size: 14.5, align: 'right' });
-    y += 25;
+    text(ctx, label, 76, y, { size: 13.5, weight: 700, color: INK.tealDeep });
+    text(ctx, va, 470, y, { size: 14, align: 'right' });
+    text(ctx, vb, 636, y, { size: 14, align: 'right' });
+    y += 23;
   }
   if (match.vossSaves > 0) {
-    text(ctx, `DENIED BY VOSS ×${match.vossSaves} — SHE NEVER MOVED FIRST`, 640, y + 8, { size: 15, weight: 700, align: 'center', color: INK.danger });
-    y += 26;
+    text(ctx, `DENIED BY VOSS ×${match.vossSaves} — SHE NEVER MOVED FIRST`, 356, y + 6, { size: 14, weight: 700, align: 'center', color: INK.danger });
+    y += 24;
   }
-  text(ctx, `LIGHT LEFT AT THE WHISTLE: ${match.lightLeft().text} — THEN THE ROOF WENT DARK`, 640, y + 14, { size: 12.5, align: 'center', color: INK.tealDeep, weight: 700 });
-  ui.button(ctx, 'again', 360, 622, 240, 50, 'PLAY AGAIN', { primary: true });
-  ui.button(ctx, 'menu', 680, 622, 240, 50, 'BACK TO MENU');
+  // v1.13: the night as a ladder of its own beats — the goals
+  // themselves, in order, each tile a rung; a short night fills its
+  // empty rungs with the whistle marks it did reach
+  text(ctx, 'THE NIGHT, IN BEATS', 76, y + 16, { size: 11.5, weight: 700, color: INK.tealDeep });
+  const beats = match.goals.slice(0, 3).map((g) => [`${g.minute}'`, (g.name.split(' ').pop() ?? g.name).toUpperCase()]);
+  for (const filler of [['0\'', 'UNDER FULL LIGHT'], ['45\'', 'THE CARDS COME OUT'], ['90\'', 'THE FERRY SAILS']]) {
+    if (beats.length >= 3) break;
+    beats.push(filler);
+  }
+  beats.forEach(([top, sub], i) => {
+    const x = 76 + i * 184;
+    ctx.fillStyle = INK.creamCard;
+    ctx.strokeStyle = INK.tealDeep; ctx.lineWidth = 1.6;
+    ctx.beginPath(); ctx.roundRect(x, y + 24, 176, 42, 8); ctx.fill(); ctx.stroke();
+    text(ctx, top, x + 88, y + 44, { size: 14.5, weight: 700, align: 'center' });
+    text(ctx, sub, x + 88, y + 60, { size: 9.5, weight: 700, align: 'center', color: INK.tealDeep });
+  });
+  y += 78;
+  text(ctx, `LIGHT LEFT AT THE WHISTLE: ${match.lightLeft().text} — THEN THE ROOF WENT DARK`, 356, y + 6, { size: 11.5, align: 'center', color: INK.tealDeep, weight: 700 });
+  ui.button(ctx, 'again', 76, 640, 260, 46, 'PLAY AGAIN', { primary: true });
+  ui.button(ctx, 'menu', 376, 640, 260, 46, 'BACK TO MENU');
+  // v1.13: over the frozen scene on the right, the banner the moment
+  // earned — the last goal, named at banner scale, the way the
+  // reference final banners its winner over the pitch
+  if (lastGoal && (photo || lastGoal.minute >= 78)) {
+    ctx.fillStyle = 'rgba(6,12,24,0.88)';
+    ctx.beginPath(); ctx.roundRect(700, 196, 520, 66, 10); ctx.fill();
+    ctx.strokeStyle = INK.gold; ctx.lineWidth = 1.6; ctx.stroke();
+    text(ctx, `★ GOAL! · ${lastGoal.minute}'`, 724, 228, { size: 23, weight: 700, color: INK.cream });
+    text(ctx, `No.${lastGoal.no} ${lastGoal.name} — ${photo ? 'THE DECIDER, IN THE LAST OF THE LIGHT' : 'STRUCK LATE, UNDER DYING LIGHT'}`, 724, 252, { size: 11.5, weight: 700, color: INK.gold });
+  }
 }
 
 // drawTouchControls — the iPad hands: a stick on the left, the verbs on the right

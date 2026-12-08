@@ -1,6 +1,14 @@
 // config.js — every locked number and colour of HARBOUR LIGHTS lives here:
 // pitch size, player speed, the stamina economy, pass and shot speeds, the
-// keeper's reach, the wind bands and the SPRINGTIDE night-harbour palette.
+// keeper's reach, the wind bands and the night-harbour palette.
+// v1.12 (Cio's order, 8 Dec 07:23 WIB — "Ikuti banner dan warna dari game
+// nya"): the presentation scheme follows the FLOODLIGHT FINAL frames Cio
+// sent — a deep navy base, ivory cream paper, red for the primary action
+// and the warnings, gold for Kestrel and the light. This is a deliberate,
+// owner-ordered deviation from the team's standing TEAL+CREAM palette for
+// this entry only. The INK field names keep their old shape (tealBind /
+// tealDeep now hold the navy binding and the navy ink) so every surface
+// that reads them changes together; the values are the scheme.
 
 export const PITCH_W = 105;          // logical pitch length, in units
 export const PITCH_H = 68;           // logical pitch width, in units
@@ -56,12 +64,12 @@ export const TACTICS = {
 };
 
 export const INK = {
-  nightTop: '#0d2027', nightBottom: '#16333c',
-  water: '#0a1a20', waterShine: '#3d6a7a',
+  nightTop: '#0a1526', nightBottom: '#122540',
+  water: '#081120', waterShine: '#46648c',
   pitchA: '#2e7d5b', pitchB: '#256b4d', pitchLine: '#f3e9cf',
-  shade: '#0c1a20', flood: '#ffeec4',
-  cream: '#f6f0e2', creamCard: '#ede7d8', tealBind: '#317565', tealDeep: '#265b51',
-  brownInk: '#302719', danger: '#e4572e', gold: '#f2b234',
+  shade: '#060d18', flood: '#ffeec4',
+  cream: '#f6f0e2', creamCard: '#ede7d8', tealBind: '#2c4f78', tealDeep: '#152c4e',
+  brownInk: '#302719', danger: '#d92b20', gold: '#f2b234',
 };
 
 export const TEAMS = [
@@ -77,8 +85,13 @@ export const TEAMS = [
     ],
   },
   {
-    id: 'DOC', name: 'DOCKSIDE TEAL', short: 'Dockside', dirX: -1,
-    shirt: '#2ec4b6', shorts: '#101820', trim: '#f2b234', keeperShirt: '#6a48a0',
+    // v1.12: Dockside's outfield kit shifts to brick red, the away colour
+    // of the reference scheme — and the side is renamed with it, so the
+    // name never contradicts the shirt. Voss's keeper shirt stays purple:
+    // she is the character the R1 judge already knows, ring, silver
+    // streak and all, and her colour is part of that recognition.
+    id: 'DOC', name: 'DOCKSIDE RED', short: 'Dockside', dirX: -1,
+    shirt: '#c23e2a', shorts: '#101820', trim: '#f2b234', keeperShirt: '#6a48a0',
     squad: [
       { no: 1, role: 'GK',  name: 'MAREN VOSS',   home: [99, 34], captain: true, voss: true },
       { no: 4, role: 'DF',  name: 'RUUD BAAS',    home: [79, 17] },

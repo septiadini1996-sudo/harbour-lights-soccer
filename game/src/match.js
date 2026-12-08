@@ -449,7 +449,7 @@ export class Match {
     this.phase = 'goal';
     this.phaseT = 2.6;
     ball.vx *= 0.1; ball.vy *= 0.1;
-    this.raiseCallout('GOAL!', `No.${scorer.no} ${scorer.name} — ${scoringTeam === 0 ? 'KESTREL GOLD' : 'DOCKSIDE TEAL'}`, 2.5, true);
+    this.raiseCallout('GOAL!', `No.${scorer.no} ${scorer.name} — ${scoringTeam === 0 ? 'KESTREL GOLD' : 'DOCKSIDE RED'}`, 2.5, true);
     this.audio?.whistle(1);
     this.audio?.swell();
     if (this.fxGoal) this.fxGoal(scoringTeam === 0 ? 1 : 0);

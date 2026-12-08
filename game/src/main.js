@@ -11,7 +11,7 @@ import { Player } from './players.js';
 import { TACTICS, WIND_BANDS, clamp } from './config.js';
 import { drawScene, project } from './render.js';
 import {
-  UI, drawMenu, drawLineup, drawHowTo, drawMatchHUD, drawTacticCard, drawFulltime, drawTouchControls,
+  UI, drawMenu, drawLineup, drawHowTo, drawMatchHUD, drawTacticCard, drawBlueprint, drawFulltime, drawTouchControls,
 } from './hud.js';
 import { Input } from './input.js';
 
@@ -30,6 +30,8 @@ let windIdx = 1; // breezy
 let runSeed = baseSeed;
 
 let screen = 'menu';
+let sceneMatch = null; // v1.13: the full-time frame's frozen scene (the decider's moment)
+let stagedCard = null; // v1.13: the staged match frame's named actor (its striker)
 let frozen = false; // a staged dossier frame holds its exact moment
 let tableau = makeTableau();
 let match = null;
@@ -135,10 +137,15 @@ function frame(now) {
     if (screen === 'lineup') drawLineup(ctx, ui, view);
     if (screen === 'howto') { drawMenu(ctx, ui, view); drawHowTo(ctx, ui, view); }
   } else if (match) {
-    drawScene(ctx, match, crowd, time);
+    drawScene(ctx, screen === 'fulltime' && sceneMatch ? sceneMatch : match, crowd, time);
     if (screen === 'match') {
-      drawMatchHUD(ctx, ui, { match, charge: input.chargeFraction(), rosterOpen });
-      if (match.pendingDecision) drawTacticCard(ctx, ui, match);
+      drawMatchHUD(ctx, ui, { match, charge: input.chargeFraction(), rosterOpen, carryCard: stagedCard });
+      if (match.pendingDecision) {
+        // v1.13: half time gets the dugout's blueprint board; a spent
+        // side's mid-half decision keeps the modal card it always had
+        if (match.pendingDecision.reason === 'HALF TIME') drawBlueprint(ctx, ui, match);
+        else drawTacticCard(ctx, ui, match);
+      }
       if (input.touchMode) drawTouchControls(ctx, ui, input);
     } else {
       drawFulltime(ctx, ui, match);
@@ -597,7 +604,7 @@ function stageShot() {
       || huntAttack(80, 86, 80) || huntAttack(78, 84, 60) || huntAttack(72, 80, 40)
       || huntBuildup(78, 66, 4) || huntBuildup(78, 60, 3) || huntBuildup(50, 66, 3) || huntBuildup(0, 74, 3);
     found = !!m;
-    if (m) { match = m; screen = 'match'; demoMode = true; }
+    if (m) { match = m; screen = 'match'; demoMode = true; stagedCard = m.ball.lastTouch; }
     // v1.11 staging hygiene: the hunts replay the match without ever
     // updating the crowd, so the pitch paper from the match's LAST
     // goal hangs frozen at its spawn positions. In this frame that
@@ -640,9 +647,52 @@ function stageShot() {
       screen = 'match';
       demoMode = true;
     }
+  } else if (kind === 'tactics') {
+    // v1.13: the third frame is the dugout at half time in the
+    // photo-finish match itself — the same game frames two and four
+    // tell. The replay stops on the halftime whistle; the state is a
+    // real first half (real score, real stats, real legs), presented
+    // as Gold's choice, which in this game it is. If the whistle
+    // moment cannot be found, the frame falls back to the modal's
+    // match, unstaged — found=false says so honestly.
+    const pf = findPhotoFinish();
+    let m = null;
+    if (pf) {
+      m = new Match({ seed: pf.s * 13 + 3, windBand: 'breezy', humanTeam: -1, audio: null });
+      m.fxGoal = (end) => crowd.erupt(end ? 1150 : 130);
+      const dt = 1 / 30;
+      // a demo match crosses half time inside a single update (both
+      // managers pick and the second half kicks off in the same call),
+      // so the whistle is never observable from outside. The replay
+      // therefore stops a breath before it — first-half clock at 44.9
+      // with play live — and the frame presents that exact state as
+      // the half-time state it is a tenth of a second from becoming:
+      // same score, same stats, same legs, nothing projected forward.
+      for (let t = 0; t < 140; t += dt) {
+        m.update(dt);
+        crowd.update(dt, t);
+        if (m.half === 1 && m.phase === 'play' && m.clockSec >= 44.9) break;
+        if (m.phase === 'fulltime') break;
+      }
+      if (!(m.half === 1 && m.clockSec >= 44.9)) m = null;
+    }
+    found = !!m;
+    if (m) {
+      m.phase = 'halftime';
+      m.humanTeam = 0;
+      m.pendingDecision = { team: 0, reason: 'HALF TIME' };
+      match = m;
+      screen = 'match';
+      demoMode = true;
+    }
   } else if (kind === 'fulltime') {
     // the last frame is a photo-finish: a match hunted for a late decider,
-    // its cream ledger carrying the drama in one line
+    // its cream ledger carrying the drama in one line. v1.13: the scene
+    // beside the ledger is that match's own decider, frozen in its
+    // celebration — the goal frame folded into the ledger frame, the
+    // way the reference final keeps its winner on the pitch beside the
+    // honours. The ferry rides at her mooring in that minute; the
+    // ledger records her sailing at the whistle.
     let m = huntPhotoFinish();
     if (!m) {
       m = new Match({ seed: baseSeed * 13 + 3, windBand: 'breezy', humanTeam: -1, audio: null });
@@ -650,6 +700,7 @@ function stageShot() {
       simulate(m, 200);
     }
     match = m;
+    sceneMatch = huntEarlierDecider();
     screen = 'fulltime';
   }
   frozen = true;
