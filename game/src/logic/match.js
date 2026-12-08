@@ -19,12 +19,9 @@ function emptyStats() {
 }
 
 // one side's golden-triangle state: the distinct men who have struck
-// a pass in the chain so far and the points the ball was RECEIVED at
-// as each pass landed (v1.18: reception points, at the receiver's
-// feet — the ball's own path — not the boots the passes left), the
-// seconds the lit triangle still burns, the three points it is drawn
-// through, and the afterglow that keeps it on the pitch while the
-// harbour-bend strike it bought flies
+// a pass in the chain and the points the ball was RECEIVED at (v1.18:
+// reception points, at the receiver's feet), the seconds the lit
+// triangle still burns, its three points, and the afterglow.
 function freshTriangle() {
   return { chain: 0, points: [], passers: [], lit: 0, verts: null, afterglow: 0, litCount: 0 };
 }
@@ -90,11 +87,9 @@ export class Match {
   resetTriangles() { this.resetTriangle(0); this.resetTriangle(1); }
 
   // notePassCompleted — one more link: the pass landed with the man
-  // it was aimed at, and `at` is where it landed — the ball's ground
-  // point at the receiver's feet, read off the touch in matchStep.js.
-  // A triangle has three points, so the chain counts DISTINCT
-  // passers: a one-two between the same two men is a wall pass, not a
-  // triangle — the third point has to be a third man.
+  // it was aimed at; `at` is the ball's ground point at his feet.
+  // The chain counts DISTINCT passers — a one-two is a wall pass,
+  // not a triangle; the third point has to be a third man.
   notePassCompleted(team, at, passer) {
     const t = this.tri[team];
     if (passer && !t.passers.includes(passer)) {

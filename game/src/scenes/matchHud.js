@@ -199,9 +199,8 @@ function drawRoster(ctx, match) {
 }
 
 // drawMatchHUD — everything that rides over a live match
-// drawStrikerCard — the staged frame's player card: in a demo there is
-// no hand on any man, but the frame still names its actor — the man
-// who just struck the ball, with his real stamina at the instant.
+// drawStrikerCard — the staged frame's player card: the man who just
+// struck the ball, with his real stamina at the instant.
 function drawStrikerCard(ctx, p, kind = null) {
   if (!p) return;
   paper(ctx, 10, 648, 226, 118, 10);
@@ -241,7 +240,5 @@ export function drawMatchHUD(ctx, ui, view) {
   text(ctx, hint, 1261, 788, { size: 10.5, align: 'right', color: INK.cream, weight: 700 });
 }
 
-// coverCard — v1.14: a card that stands on the cover's cream page:
-// a paler sheet than the page itself, bound in navy, with a soft
-// shadow the page can hold. The match screens keep their paper();
-// the cover's cards are their own paper, one shade lighter.
+// coverCard — v1.14: a card that stands on the cover's cream page: a
+// paler sheet than the page, bound in navy. Its own paper, one shade lighter.

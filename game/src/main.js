@@ -1,11 +1,9 @@
 // main.js — boots the rooftop: screens (menu, team sheets, the match,
 // the ledger), the fixed-step match loop, the staged dossier frames,
 // and the in-page selftest the whole build is verified by.
-//
-// The import order below is also the dossier's reading order (the
-// hand-in prints sources in module-graph order and its text cap cuts
-// the tail): cover, HUD, scene, ledger, blueprint and the match's own
-// logic first, whole; the staging hunts and selftest ride at the tail.
+// The import order below is also the dossier's reading order: cover,
+// HUD, scene, ledger, blueprint and match logic first, whole; the
+// staging hunts and selftest ride at the tail.
 
 import { drawMenu } from './scenes/menu.js';
 import { Cup, ROUND_NAMES, QF_PAIRS, stageCup, cupTilesFor } from './logic/cup.js';
@@ -321,10 +319,8 @@ function stageShot() {
     }
   } else if (kind === 'tactics') {
     // the third frame is the dugout at half time in the photo-finish
-    // match itself. A demo crosses half time inside a single update,
-    // so the replay stops a breath before it — clock at 44.9, play
-    // live — and presents that state as the half-time state it is a
-    // tenth of a second from becoming. Nothing is projected forward.
+    // match itself; the replay stops a breath before the whistle
+    // (clock at 44.9, play live) — nothing is projected forward.
     const pf = findPhotoFinish();
     let m = null;
     if (pf) {

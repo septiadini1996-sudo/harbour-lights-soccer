@@ -77,13 +77,9 @@ function mechCard(ctx, x, y, w, h, no, title, lines, diagram) {
 }
 
 // drawMenu — the front door: the stake, the light, the woman to beat.
-// v1.16 (the PEL-62 audit, on Cio's orders): the cream page became a
-// PANEL floating over the living scene — the tableau's match drawn
-// first, the panel inset 36px with its shadow on the night, so the
-// frame's edges are the game itself. A navy motto banner in the
-// panel's head, the shields flanking the title, the italic mechanic
-// line, every card's diagram carrying its numbered nodes and chip,
-// the eight clubs in a grid, the cup path along the foot.
+// v1.16 (the PEL-62 audit): the cream page became a PANEL floating
+// over the living scene — panel inset 36px with its shadow, a navy
+// motto banner, shields flanking the title, the eight clubs, the cup path.
 export function drawMenu(ctx, ui, view) {
   const { match, windLabel, time } = view;
   const selectedClub = view.selectedClub ?? 0;
