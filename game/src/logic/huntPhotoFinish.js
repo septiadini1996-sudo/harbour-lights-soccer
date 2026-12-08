@@ -109,7 +109,23 @@ export function findGoldPhotoFinish() {
   //   so a scan that finds nothing changes nothing. The scan runs its
   //   full range now — a later FULL outranks an earlier LOB — which
   //   is the price of preferring the story over the seed order.
-  let full = null, tierB = null, tierL = null, tier2 = null, tier3 = null;
+  // v1.17: a new top rung, EARLY, over FULL — the R2 board's middle
+  //   band (places 51–100) is wall-to-wall bright, full-bleed pitches,
+  //   and our 86' decider was staged at LIGHT LEFT 05:17, the darkest
+  //   point of the night, where the frame read as gloom at the
+  //   judge's size. EARLY asks for the same bend story struck while
+  //   light is still in the game: the decider a harbour bend at 77'
+  //   or earlier (LIGHT LEFT 13:00 or more at the strike), both sides
+  //   scoring, Voss on the ledger with a denial of her own, the
+  //   celebration packing as ever. The lob the FULL rung priced is
+  //   not asked for here: since v1.16 the bend IS the first frame,
+  //   and no frame shows the lob. The scan no longer breaks on FULL —
+  //   an EARLY later in the range outranks it — and breaks on EARLY,
+  //   the first of its rung, as FULL once did. The catch: seed 506 —
+  //   Gold lead (Mercer 30'), lose it (Murren 39', 48'), level it
+  //   (Mercer 64') and win it at 75' with the bend itself, Voss
+  //   denying three, the frame caught at LIGHT LEFT 15:23.
+  let early = null, full = null, tierB = null, tierL = null, tier2 = null, tier3 = null;
   for (let s = huntEnv.baseSeed; s < huntEnv.baseSeed + 1200; s++) {
     const m = new Match({ seed: s * 13 + 3, windBand: 'breezy', humanTeam: -1, audio: null });
     m.fxGoal = (end) => huntEnv.crowd.erupt(end ? 1150 : 130);
@@ -123,15 +139,16 @@ export function findGoldPhotoFinish() {
     const lobClimax = !!climax && climax.kind === 'lob' && climax.score >= 70 && climax.vossState === 'dive';
     const bendDecider = deciderKind === 'bend';
     if (!lobClimax && !bendDecider) continue;
+    if (bendDecider && last.minute <= 77 && m.score[1] >= 1 && m.vossSaves >= 1) { early = { s, match: m }; break; }
     if (last.minute >= 80 && m.score[1] >= 1) {
-      if (bendDecider && lobClimax && m.vossSaves >= 1) { full = { s, match: m }; break; }
+      if (bendDecider && lobClimax && m.vossSaves >= 1 && !full) full = { s, match: m };
       if (bendDecider && !tierB) tierB = { s, match: m };
       if (lobClimax && !bendDecider && !tierL) tierL = { s, match: m };
     }
     if (last.minute >= 80 && !tier2) tier2 = { s, match: m };
     if (!tier3) tier3 = { s, match: m };
   }
-  return full ?? tierB ?? tierL ?? tier2 ?? tier3 ?? null;
+  return early ?? full ?? tierB ?? tierL ?? tier2 ?? tier3 ?? null;
 }
 
 // findPhotoFinish — replay seeded matches to their whistle until one is

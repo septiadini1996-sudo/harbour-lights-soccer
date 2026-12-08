@@ -132,10 +132,9 @@ import {
       const dKeep = dist(ball.x, ball.y, keeper.x, keeper.y);
       // but never her own throw come straight back: a punt tops out
       // below her reach and is still beside her for its first steps,
-      // so gathering it again in the same breath froze whole matches
-      // — she threw, she caught, she threw, she caught, to the whistle
-      // (the freeze Cio found in her hands, 8 Dec). Until another man
-      // has struck it, a ball she has just thrown is not hers to catch
+      // so gathering it again froze whole matches (the freeze Cio
+      // found in her hands, 8 Dec). Until another man has struck it,
+      // a ball she has just thrown is not hers to catch
       const herOwnThrow = ball.lastTouch === keeper && ball.strikeKind === 'punt';
       if (!herOwnThrow && dKeep < 3.1 && ball.z < KEEPER_REACH_Z && (ball.speed() > 2 || dKeep < 1.6)) {
         const wasShot = (ball.strikeKind === 'shot' || ball.strikeKind === 'lob' || ball.strikeKind === 'bend') && ball.lastTouch && ball.lastTouch.team !== t;
@@ -280,12 +279,10 @@ import {
     scorer.state = 'celebrate';
     m.lastScorer = scorer;
     // the celebration gathers (the one behaviour Cio's v1.8 mandate
-    // opened): the scorer's three nearest team-mates are called in to a
-    // loose arc of spots around him, on the side each man runs in from,
-    // and idleWorld runs them in while the window lasts. Opponents, the
-    // keepers and the far men hold their places, exactly as before, and
-    // the kickoff that ends the window resets every man home as always
-    // — nothing here can touch the match that follows.
+    // opened): the scorer's three nearest team-mates are called in to
+    // a loose arc of spots around him, and idleWorld runs them in
+    // while the window lasts. Opponents, keepers and far men hold
+    // their places; the kickoff resets every man home as always.
     m.celebrants = new Map();
     const mates = m.squads[scoringTeam]
       .filter((p) => p !== scorer && !p.isKeeper)

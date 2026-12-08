@@ -2,8 +2,7 @@
 // one roof. The bracket is fixed and printed on the cover before a
 // ball is kicked; the semi-finals cross the quarters in order. Ties
 // the player is not in are played by the match engine itself — never
-// by a dice roll behind the curtain — and a drawn tie is replayed,
-// the old cup way, until somebody wins it.
+// by a dice roll — and a drawn tie is replayed until somebody wins it.
 
 import { Match } from './match.js';
 import { simulate } from './simulate.js';

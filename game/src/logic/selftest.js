@@ -132,7 +132,8 @@ export function runSelftest() {
   add('PRESS HIGH multiplies pressure by 1.4', TACTICS.press.pressMult === 1.4 && TACTICS.allout.pushUp === 9, 'card numbers locked');
 
   // the dying light: the level only ever falls with the clock, from full
-  // at kick-off to a quarter at the whistle
+  // at kick-off to just under a half at the whistle (v1.17 raised the
+  // floor from a quarter — the fall, not its depth, is the mechanic)
   const lm = new Match({ seed: 3, windBand: 'calm', humanTeam: -1, audio: null });
   const levels = [];
   for (let mins = 0; mins <= 90; mins += 10) {
@@ -140,7 +141,7 @@ export function runSelftest() {
     levels.push(lm.lightLevel());
   }
   add('light level falls monotonically with the clock',
-    levels.every((v, i) => i === 0 || v <= levels[i - 1] + 1e-9) && Math.abs(levels[0] - 1) < 1e-9 && levels[levels.length - 1] <= 0.3,
+    levels.every((v, i) => i === 0 || v <= levels[i - 1] + 1e-9) && Math.abs(levels[0] - 1) < 1e-9 && Math.abs(levels[levels.length - 1] - 0.45) < 0.01,
     levels.map((v) => v.toFixed(2)).join(' > '));
 
   // and the rendered roof proves it: the same scene painted at kick-off and

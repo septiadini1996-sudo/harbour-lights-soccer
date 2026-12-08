@@ -140,13 +140,17 @@ export class Match {
   }
 
   // lightLevel — the floodlights' strength, from the same clock: full
-  // through the first half, then a long smooth fall to a quarter as the
-  // ferry's light runs out, so the last minutes are played in dying light
+  // through the first half, then a long smooth fall as the ferry's
+  // light runs out, so the last minutes are played in dying light.
+  // v1.17: the fall now lands just under a half, not a quarter — the
+  // R2 board's middle band is wall-to-wall bright pitches, and at a
+  // quarter the whole second half read as gloom at the judge's size.
+  // The arc's shape is untouched; only floor and steepness moved.
   lightLevel() {
     const frac = this.lightLeft().frac;
     if (frac >= 0.5) return 1;
     const t = (0.5 - frac) / 0.5;   // 0 at half time, 1 at the last whistle
-    return 0.25 + 0.75 * Math.pow(1 - t, 1.6);
+    return 0.45 + 0.55 * Math.pow(1 - t, 1.15);
   }
 
   halfClockText() {

@@ -18,9 +18,18 @@ function rgbaOf(hex, a) {
 // drawPlayersAndBall — everyone on the pitch, far men first, then the ball
 export function drawPlayersAndBall(ctx, match, time) {
   // the rim the dying light lends the men: nothing while the lamps are
-  // full, a full edge of warm light by the time they reach a quarter
+  // full, a full edge of warm light by the time they fail toward their
+  // floor (v1.17: the floor rose to 0.45, so the rim's own curve moved
+  // up with it — the men are edged as the light goes, as ever)
   const level = match.lightLevel ? match.lightLevel() : 1;
-  const rim = clamp((0.66 - level) / 0.4, 0, 1);
+  const rim = clamp((0.85 - level) / 0.45, 0, 1);
+  // v1.17: figures render at 1.85 — the R2 middle band carries
+  // big-headed men ±50–60px at the judge's view where ours at 1.42
+  // read as ±38px tokens. The figure's height and the bar over the
+  // head derive from the one scale so they can never drift apart.
+  const FIG_SCALE = 1.85;
+  const FIG_TOP = 34.6 * FIG_SCALE;
+  const BAR_Y = FIG_TOP + 4;
   const all = [];
   for (let t = 0; t < 2; t++) for (const p of match.squads[t]) all.push(p);
   all.sort((a, b) => a.y - b.y);
@@ -33,7 +42,7 @@ export function drawPlayersAndBall(ctx, match, time) {
       ctx.lineWidth = 2;
       ctx.beginPath(); ctx.ellipse(pr.x, pr.y + 2, 14.5 * pr.s, 5.6 * pr.s, 0, 0, Math.PI * 2); ctx.stroke();
       ctx.fillStyle = '#f2b234';
-      poly(ctx, [[pr.x - 5, pr.y - 64 * pr.s], [pr.x + 5, pr.y - 64 * pr.s], [pr.x, pr.y - 56 * pr.s]], '#f2b234');
+      poly(ctx, [[pr.x - 5, pr.y - (FIG_TOP + 14) * pr.s], [pr.x + 5, pr.y - (FIG_TOP + 14) * pr.s], [pr.x, pr.y - (FIG_TOP + 6) * pr.s]], '#f2b234');
     }
     // the rival gets a ring of her own: a pale circle under Voss, so the
     // one to beat can be found in any frame at a glance
@@ -50,11 +59,9 @@ export function drawPlayersAndBall(ctx, match, time) {
       ctx.lineWidth = 1.8;
       ctx.beginPath(); ctx.ellipse(pr.x, pr.y + 2, 14.5 * pr.s * pulse, 5.6 * pr.s * pulse, 0, 0, Math.PI * 2); ctx.stroke();
     }
-    // figures render at 1.42: the R1 frames showed the entries ranked
-    // around us carrying men roughly half again our height at the
-    // judge's view, where ours read as tokens. A render scale only;
-    // every logical number is untouched.
-    drawPlayerFigure(ctx, pr.x, pr.y, pr.s * 1.42, {
+    // the figure itself, at the one scale named above. A render
+    // scale only; every logical number is untouched.
+    drawPlayerFigure(ctx, pr.x, pr.y, pr.s * FIG_SCALE, {
       shirt: p.isKeeper ? team.keeperShirt : team.shirt,
       shorts: team.shorts, trim: team.trim, no: p.no,
       keeper: p.isKeeper, voss: p.voss, captain: p.captain,
@@ -68,14 +75,14 @@ export function drawPlayersAndBall(ctx, match, time) {
       numberInk: p.isKeeper ? '#f6f0e2' : team.ink,
     });
     // the stamina bar rides over every head: green, amber, then the
-    // red blink, anchored to the taller figure's head (bar at -53)
+    // red blink, anchored to the figure's head (BAR_Y, from FIG_SCALE)
     const w = 22 * pr.s;
     const frac = p.stamina / 100;
     ctx.fillStyle = 'rgba(4,9,18,0.75)';
-    ctx.fillRect(pr.x - w / 2, pr.y - 53 * pr.s, w, 3.6);
+    ctx.fillRect(pr.x - w / 2, pr.y - BAR_Y * pr.s, w, 3.6);
     const low = p.stamina < 25;
     ctx.fillStyle = low ? (Math.sin(time * 9) > 0 ? INK.danger : '#7a2413') : frac > 0.5 ? '#7fd069' : '#f2b234';
-    ctx.fillRect(pr.x - w / 2, pr.y - 53 * pr.s, w * frac, 3.6);
+    ctx.fillRect(pr.x - w / 2, pr.y - BAR_Y * pr.s, w * frac, 3.6);
     // name plates: the man on the ball, the woman to beat, the scorer
     // in his celebration and the man under the player's hands carry
     // their names over their heads. Everyone else stays anonymous — a
@@ -86,7 +93,7 @@ export function drawPlayersAndBall(ctx, match, time) {
     if (plate) {
       ctx.font = '700 11px Georgia, serif';
       const pw = ctx.measureText(plate).width + 17;
-      const px0 = pr.x - pw / 2, py0 = pr.y - 53 * pr.s - 19;
+      const px0 = pr.x - pw / 2, py0 = pr.y - BAR_Y * pr.s - 19;
       ctx.fillStyle = 'rgba(4,9,18,0.88)';
       ctx.beginPath(); ctx.roundRect(px0, py0, pw, 16, 5); ctx.fill();
       ctx.fillStyle = team.shirt;
@@ -101,7 +108,7 @@ export function drawPlayersAndBall(ctx, match, time) {
     // never under a name plate: the two would fight for the same air.
     if (!plate && p.state === 'press' && match.phase === 'play') {
       const tw = 46 * pr.s, th = 15 * pr.s;
-      const tx0 = pr.x - tw / 2, ty0 = pr.y - 53 * pr.s - th - 3;
+      const tx0 = pr.x - tw / 2, ty0 = pr.y - BAR_Y * pr.s - th - 3;
       ctx.fillStyle = INK.danger;
       ctx.beginPath(); ctx.roundRect(tx0, ty0, tw, th, 4); ctx.fill();
       ctx.fillStyle = '#f6f0e2';

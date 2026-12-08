@@ -322,11 +322,9 @@ function stageShot() {
   } else if (kind === 'tactics') {
     // the third frame is the dugout at half time in the photo-finish
     // match itself. A demo crosses half time inside a single update,
-    // so the whistle is never observable from outside: the replay
-    // stops a breath before it — first-half clock at 44.9, play live —
-    // and presents that exact state as the half-time state it is a
-    // tenth of a second from becoming. Nothing is projected forward;
-    // if the moment cannot be found, found=false says so honestly.
+    // so the replay stops a breath before it — clock at 44.9, play
+    // live — and presents that state as the half-time state it is a
+    // tenth of a second from becoming. Nothing is projected forward.
     const pf = findPhotoFinish();
     let m = null;
     if (pf) {
@@ -353,11 +351,9 @@ function stageShot() {
   } else if (kind === 'fulltime') {
     // the last frame is a photo-finish: a match hunted for a late
     // decider, its cream ledger carrying the drama in one line; the
-    // scene beside the ledger is that match's own decider, frozen in
-    // its celebration. v1.16: the ledger's ladder is the cup run that
-    // truly leads to this final — an engine-played bracket hunted
-    // until Kestrel and Dockside meet in it (stageCup); if no such
-    // bracket is found the ladder is not printed, rather than invented.
+    // scene beside it is that match's decider, frozen in celebration.
+    // v1.16: the ledger's ladder is the cup run that truly leads to
+    // this final (stageCup); if none is found it is not printed.
     let m = huntPhotoFinish();
     if (!m) {
       m = new Match({ seed: baseSeed * 13 + 3, windBand: 'breezy', humanTeam: -1, audio: null });

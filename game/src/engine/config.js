@@ -1,12 +1,10 @@
 // config.js — every locked number and colour of HARBOUR LIGHTS lives
 // here: pitch size, player speed, the stamina economy, pass and shot
 // speeds, the keeper's reach, the wind bands and the palette. The
-// scheme (deep navy base, ivory cream paper, red for the primary
-// action, gold for Kestrel and the light) is a deliberate, owner-
-// ordered deviation from the team's standing TEAL+CREAM palette for
-// this entry only; the INK field names keep their old shape (tealBind
-// / tealDeep hold the navy binding and ink) so surfaces change
-// together — the values are the scheme.
+// scheme (deep navy base, ivory cream paper, red primary, gold for
+// Kestrel and the light) is a deliberate, owner-ordered deviation
+// from the team's TEAL+CREAM palette for this entry only; the INK
+// field names keep their old shape — the values are the scheme.
 
 export const PITCH_W = 105;          // logical pitch length, in units
 export const PITCH_H = 68;           // logical pitch width, in units
@@ -71,13 +69,11 @@ export const INK = {
 };
 
 // The eight harbour clubs of the Rooftop Cup (v1.16). Every club fields
-// the same canonical shape — a keeper, two defenders, a midfielder, a
-// forward, on SHAPE_POINTS below — and makeSquads mirrors it for the away
-// side, so a Kestrel–Dockside tie puts every man exactly where the old
-// two-club game put him. Keeper shirts are loud and distinct per club.
-// `ink` is the shirt-number colour; `letter` rides the club's shield.
-// v1.12's note stands: Dockside's outfield kit is brick red and the side
-// renamed with it, while Voss's keeper shirt stays purple — she is the
+// the same canonical shape on SHAPE_POINTS below, mirrored for the away
+// side, so a Kestrel–Dockside tie puts every man where the old two-club
+// game put him. Keeper shirts are loud and distinct per club; `ink` is
+// the number colour, `letter` rides the shield. Dockside's kit is brick
+// red, while Voss's keeper shirt stays purple — she is the
 // character the R1 judge already knows, ring, silver streak and all.
 export const SHAPE_POINTS = [[6, 34], [26, 17], [26, 51], [46, 34], [63, 34]];
 export const TEAMS = [

@@ -77,20 +77,14 @@ function mechCard(ctx, x, y, w, h, no, title, lines, diagram) {
 }
 
 // drawMenu — the front door: the stake, the light, the woman to beat.
-// v1.12–v1.14 built the cover as a page of cream paper, edge to edge.
-// v1.16 (the PEL-62 audit's five points, on Cio's orders): the page
-// becomes a PANEL floating over the living scene — main.js draws the
-// tableau's match first, and the panel insets 36px on every side with
-// its shadow on the night, so the frame's edges are the game itself.
-// A navy motto banner runs inside the panel's head, the two finalists'
-// shields flank the title, the italic line under it names the working
-// mechanic (the pass, the triangle, the bend) before the stake names
-// the clock, and every card's diagram carries its numbered nodes and
-// its quantified chip inside the diagram. The clubs are eight now,
-// dealt in a grid; the cup path runs along the panel's foot; the keys
-// ride on dark glass over the scene below the panel. Everything the
-// earlier covers carried is still here — the stake in full, the LIGHT
-// LEFT board, the numbered mechanics, Voss, the modes, the wind.
+// v1.16 (the PEL-62 audit, on Cio's orders): the cream page became a
+// PANEL floating over the living scene — the tableau's match drawn
+// first, the panel inset 36px with its shadow on the night, so the
+// frame's edges are the game itself. A navy motto banner in the
+// panel's head, the finalists' shields flanking the title, the italic
+// mechanic line under it, every card's diagram carrying its numbered
+// nodes and quantified chip, the eight clubs in a grid, the cup path
+// along the foot, the keys on dark glass below the panel.
 export function drawMenu(ctx, ui, view) {
   const { match, windLabel, time } = view;
   const selectedClub = view.selectedClub ?? 0;
@@ -149,7 +143,7 @@ export function drawMenu(ctx, ui, view) {
       c.beginPath(); c.roundRect(bx + bw - 74, by + 8, 56, 11, 5); c.stroke();
       c.fillStyle = INK.danger;
       c.beginPath(); c.roundRect(bx + bw - 72, by + 10, 16, 7, 3); c.fill();
-      chipInBand(c, bx + bw / 2 - 56, by + 29, 'LIGHT 1.00 → 0.25');
+      chipInBand(c, bx + bw / 2 - 56, by + 29, 'LIGHT 1.00 → 0.45');
     });
   mechCard(ctx, 453, 326, 373, 162, 2, 'THE GOLDEN TRIANGLE',
     ['Three passes from three men light it;', 'the next strike bends ×2.2 with the wind.', 'The lob still climbs z 3.4 > her 2.2.'],

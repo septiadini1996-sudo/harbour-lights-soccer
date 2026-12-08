@@ -7,10 +7,9 @@ import { project } from './project.js';
 
 // drawGoldenTriangles — v1.16: the passing chain, drawn on the pitch
 // while it is built and while it burns: numbered gold nodes at the
-// struck points, dashed gold lines between them, the carrier as the
-// moving next point; when the third pass lands the triangle closes,
-// fills with light and names what it bought. Read entirely off the
-// match's own triangle state.
+// struck points, dashed gold lines between them; when the third pass
+// lands the triangle closes, fills with light and names what it
+// bought. Read entirely off the match's own triangle state.
 export function drawGoldenTriangles(ctx, match) {
   if (!match.tri) return;
   for (let t = 0; t < 2; t++) {
