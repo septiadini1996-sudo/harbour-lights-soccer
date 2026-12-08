@@ -6,10 +6,16 @@ import { INK } from '../engine/config.js';
 import { project } from './project.js';
 
 // drawGoldenTriangles — v1.16: the passing chain, drawn on the pitch
-// while it is built and while it burns: numbered gold nodes at the
-// struck points, dashed gold lines between them; when the third pass
-// lands the triangle closes, fills with light and names what it
-// bought. Read entirely off the match's own triangle state.
+// while it is built and while it burns: numbered gold nodes, dashed
+// gold lines between them; when the third pass lands the triangle
+// closes, fills with light and names what it bought. Read entirely
+// off the match's own triangle state.
+// v1.18: the nodes stand where each pass was RECEIVED — at the
+// receiver's feet, the ball's own ground point at the touch — so the
+// dashed line is the ball's own path, foot to foot; and while the
+// harbour-bend strike it bought is in flight, one more dashed leg
+// runs from the last node to the boot the strike left, where the
+// ball's trail ribbon takes over: pass path and shot, one line.
 export function drawGoldenTriangles(ctx, match) {
   if (!match.tri) return;
   for (let t = 0; t < 2; t++) {
@@ -43,8 +49,22 @@ export function drawGoldenTriangles(ctx, match) {
     for (let i = 1; i < scr.length; i++) ctx.lineTo(scr[i].x, scr[i].y + 2);
     if (lit) ctx.closePath();
     ctx.stroke();
+    // v1.18: while this side's harbour-bend strike is in the air, one
+    // more dashed leg runs from the third node to the point the strike
+    // left the boot; the ball's own trail continues from there
+    const b = match.ball;
+    if (lit && tri.afterglow > 0 && !b.owner && b.strikeKind === 'bend'
+      && b.lastTouch && b.lastTouch.team === t && b.flightStart) {
+      const fs = project(b.flightStart.x, b.flightStart.y);
+      const last = scr[scr.length - 1];
+      ctx.beginPath();
+      ctx.moveTo(last.x, last.y + 2);
+      ctx.lineTo(fs.x, fs.y + 2);
+      ctx.stroke();
+    }
     ctx.setLineDash([]);
-    // the numbered nodes: where each pass of the chain was struck from
+    // the numbered nodes: where each pass of the chain was received,
+    // at the feet of the man it landed with
     scr.forEach((p, i) => {
       ctx.beginPath(); ctx.arc(p.x, p.y + 2, 10, 0, Math.PI * 2);
       ctx.fillStyle = INK.gold; ctx.fill();

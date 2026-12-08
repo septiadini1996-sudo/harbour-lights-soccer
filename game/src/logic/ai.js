@@ -230,10 +230,8 @@ function runAIPlayer(match, p, dt) {
   }
 
   // a keeper holds the ball: nobody hunts what is already in her
-  // hands — not the men who would press a carrier into the ground,
-  // not her own men drifting in after it. Both sides fall back to
-  // their plain stations until she throws (the crowd Cio watched
-  // gather on a held ball, 8 Dec)
+  // hands — both sides fall back to their plain stations until she
+  // throws (the crowd Cio watched gather on a held ball, 8 Dec)
   if (ball.owner && ball.owner.isKeeper) {
     const [sx, sy] = supportSpot(match, p, true);
     p.state = dist(p.x, p.y, sx, sy) > 4 ? 'run' : 'idle';

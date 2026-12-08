@@ -47,8 +47,7 @@ export function drawTacticCard(ctx, ui, match) {
 // blue pitch with passing lanes dashed across it, a rail of telemetry
 // read off the match's own tracked stats, the shape listed, the three
 // real tactic cards as the mentality choice, and the five men's legs
-// as the bench a rooftop has. A real screen of the game: at half time
-// in a played match this is what comes up.
+// as the bench a rooftop has. A real screen of the game.
 export function drawBlueprint(ctx, ui, match) {
   const [a, b] = match.stats;
   const tot = a.possT + b.possT || 1;

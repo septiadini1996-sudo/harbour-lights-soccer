@@ -81,10 +81,9 @@ function mechCard(ctx, x, y, w, h, no, title, lines, diagram) {
 // PANEL floating over the living scene — the tableau's match drawn
 // first, the panel inset 36px with its shadow on the night, so the
 // frame's edges are the game itself. A navy motto banner in the
-// panel's head, the finalists' shields flanking the title, the italic
-// mechanic line under it, every card's diagram carrying its numbered
-// nodes and quantified chip, the eight clubs in a grid, the cup path
-// along the foot, the keys on dark glass below the panel.
+// panel's head, the shields flanking the title, the italic mechanic
+// line, every card's diagram carrying its numbered nodes and chip,
+// the eight clubs in a grid, the cup path along the foot.
 export function drawMenu(ctx, ui, view) {
   const { match, windLabel, time } = view;
   const selectedClub = view.selectedClub ?? 0;

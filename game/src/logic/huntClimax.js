@@ -114,7 +114,10 @@ export function huntClimax(minMinutes, seedCount) {
 // late. The scan replays the one seed huntClimax-style and scores the
 // bend's flight the same way; the winning instant is replayed step
 // for step, so the triangle the frame shows is the triangle the match
-// itself lit, at the points the passes were truly struck from.
+// itself lit, at the points the passes were truly received (v1.18:
+// the ball's own path, foot to foot — the nodes stand where each
+// pass landed, and one more dashed leg runs from the last node to
+// the boot the bend left, where the ball's trail takes over).
 export function huntTriangleClimax() {
   const pf = findGoldPhotoFinish();
   if (!pf) return null;

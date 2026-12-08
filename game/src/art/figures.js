@@ -133,9 +133,8 @@ export function drawPlayerFigure(ctx, sx, sy, s, opt) {
     ctx.beginPath(); ctx.arc(0, -27.6 * s, 3.3 * s, Math.PI * 1.18, Math.PI * 1.52); ctx.stroke();
   }
   // the dying light's rim: as the lamps fail the men are edged in their
-  // last warmth — a whisper of outline along the lit side, so a figure
-  // never melts into the turf he stands on (only the match passes rim;
-  // the menu portrait stands in full light and goes without)
+  // last warmth, so a figure never melts into the turf he stands on
+  // (only the match passes rim; the menu portrait goes without)
   const rim = opt.rim ?? 0;
   if (rim > 0.02) {
     ctx.strokeStyle = `rgba(255,238,196,${(0.38 * rim).toFixed(3)})`;
@@ -151,8 +150,7 @@ export function drawPlayerFigure(ctx, sx, sy, s, opt) {
 
 // skinFor — every man his own skin: distinct tones dealt by club and
 // shirt number, so no two footballers on the roof share a face's
-// colour. Kestrel's and Dockside's ten are the tones the game was
-// born with; the six newer clubs are dealt from the same range.
+// colour; the six newer clubs are dealt from the same range.
 const SKIN_BY_MAN = {
   '0:1': '#c6885a', '0:4': '#f2cfa4', '0:5': '#a06a3c', '0:8': '#75502c', '0:9': '#e8b98d',
   '1:1': '#dcab7c', '1:4': '#5f3d21', '1:5': '#d19d66', '1:8': '#8a5a34', '1:9': '#b57a48',

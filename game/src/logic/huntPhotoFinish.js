@@ -10,7 +10,7 @@ export function measureDecider(seed) {
   const dt = 1 / 30;
   const m = new Match({ seed, windBand: 'breezy', humanTeam: -1, audio: null });
   let goalIdx = 0, bestKey = -1, firstBest = null, firstBestInWindow = null;
-  let climax = null, deciderKind = null;
+  let climax = null, deciderKind = null, deciderVerts = null;
   for (let t = 0; t < 140; t += dt) {
     m.update(dt);
     if (m.phase === 'goal' && m.goals.length > 0) {
@@ -19,6 +19,14 @@ export function measureDecider(seed) {
         // the strike that scored is still on the ball in the goal
         // window — the decider's kind is read off it, never inferred
         deciderKind = m.ball.strikeKind;
+        // v1.18: and if the strike was a harbour bend, the triangle
+        // that bought it is still drawn on the state — its points
+        // survive the strike (the afterglow keeps them) and the goal
+        // window does not tick them down, so the chain's reception
+        // points can be read off the match itself, never reconstructed
+        const g0 = m.goals[m.goals.length - 1];
+        const tv = deciderKind === 'bend' ? m.tri[g0.team].verts : null;
+        deciderVerts = tv ? tv.map((v) => ({ x: v.x, y: v.y })) : null;
       }
       const g = m.goals[m.goals.length - 1];
       const scorer = m.squads[g.team].find((p) => p.no === g.no);
@@ -59,7 +67,7 @@ export function measureDecider(seed) {
     }
     if (m.phase === 'fulltime') break;
   }
-  return { cap: firstBestInWindow ?? firstBest, climax, deciderKind };
+  return { cap: firstBestInWindow ?? firstBest, climax, deciderKind, deciderVerts };
 }
 
 // findGoldPhotoFinish — the tenth round's hunt, on the mended engine.
@@ -125,6 +133,26 @@ export function findGoldPhotoFinish() {
   //   Gold lead (Mercer 30'), lose it (Murren 39', 48'), level it
   //   (Mercer 64') and win it at 75' with the bend itself, Voss
   //   denying three, the frame caught at LIGHT LEFT 15:23.
+  // v1.18: two rungs over EARLY were searched and found EMPTY, so
+  //   they are recorded here rather than coded — a rung that cannot
+  //   catch anything would only slow the staging scan. The quarry
+  //   was a decider whose golden-triangle chain (its three reception
+  //   points, read off measureDecider's deciderVerts) sits compact
+  //   in the attacking third — every point at x >= 70 with the
+  //   farthest pair inside 35 units — or, one rung down, wholly in
+  //   the attacking half (every point at x >= 50). The search ran
+  //   the full 3,000 seeds of the scan range in Node on the v1.18
+  //   code: 281 matches passed the ledger and the celebration pack,
+  //   only 9 of them were bend deciders carrying their points, and
+  //   NOT ONE chain — of any story class — had all three points at
+  //   x >= 50. In this engine a three-pass chain that survives long
+  //   enough to light is built across the halfway line: seed 506's
+  //   own points are (40,14) (47,32) (55,33), a tight 23.6-unit span
+  //   straddling halfway, and the tightest photo-finish rival,
+  //   seed 1555 (74', 2-1, Voss x1), still opens at x = 45. The
+  //   story therefore stands exactly as v1.17 staged it; what v1.18
+  //   changes is how the chain is RECORDED and DRAWN (reception
+  //   points, foot to foot), not which match tells it.
   let early = null, full = null, tierB = null, tierL = null, tier2 = null, tier3 = null;
   for (let s = huntEnv.baseSeed; s < huntEnv.baseSeed + 1200; s++) {
     const m = new Match({ seed: s * 13 + 3, windBand: 'breezy', humanTeam: -1, audio: null });

@@ -67,10 +67,8 @@ export function drawBroadcastBar(ctx, match, cx, y, w) {
     text(ctx, match.half === 1 ? '1ST HALF' : '2ND HALF', cx, y + 43, { size: 9.5, weight: 700, align: 'center', color: INK.cream });
   }
   // v1.13: the light itself runs along the bar's lower edge — a thin
-  // drain strip in gold that reddens as it empties, so the score bar
-  // carries the LIGHT LEFT chip the way a broadcast bar carries its
-  // clock: always on, always draining. The big board below still
-  // counts it in numbers.
+  // drain strip in gold that reddens as it empties: always on, always
+  // draining. The big board below still counts it in numbers
   const frac = match.lightLeft().frac;
   ctx.fillStyle = INK.creamCard;
   ctx.beginPath(); ctx.roundRect(x0 + 14, y + 51, w - 28, 4, 2); ctx.fill();
@@ -91,8 +89,7 @@ function drawLedgerStrip(ctx, match) {
 
 // drawCommentary — the Roof Wire: one line of narration under the
 // pitch, naming the moment the frame is frozen in. Every line is read
-// off the match's own state (the scorer, the carrier, the keeper's
-// hands, the strike in the air) — presentation only, nothing stored.
+// off the match's own state — presentation only, nothing stored.
 function wireSurname(p) { return p ? (p.name.split(' ').pop() ?? p.name).toUpperCase() : ''; }
 function commentaryLine(m) {
   const b = m.ball;
@@ -142,8 +139,7 @@ function drawCallout(ctx, match) {
   if (c.title === 'GOAL!') {
     // a goal gets an event slab, not a tab: near the frame's full
     // width, cream paper, a red rule across its head, navy type at
-    // banner size — the moment fills the frame the way the frames
-    // ranked around us in R1 filled theirs
+    // banner size — the moment fills the frame
     paper(ctx, 90, 140, 1100, 96, 12);
     ctx.fillStyle = INK.danger;
     ctx.fillRect(110, 140, 1060, 6);
@@ -206,7 +202,6 @@ function drawRoster(ctx, match) {
 // drawStrikerCard — the staged frame's player card: in a demo there is
 // no hand on any man, but the frame still names its actor — the man
 // who just struck the ball, with his real stamina at the instant.
-// Presentation only; the numbers are read off the match's own state.
 function drawStrikerCard(ctx, p, kind = null) {
   if (!p) return;
   paper(ctx, 10, 648, 226, 118, 10);

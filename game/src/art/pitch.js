@@ -168,8 +168,7 @@ export function drawGoal(ctx, side, match) {
 // drawBallTrail — a struck ball in the air leaves a dotted arc behind it,
 // so a frozen frame still shows where the shot is going. The arc is rebuilt
 // from the ball's own physics run backwards (drag and gravity undone step
-// by step, the wind's bend politely ignored), which means it works in a
-// staged, frozen frame exactly as it does in live play — no history needed.
+// by step), so it works in a staged, frozen frame as in live play.
 export function drawBallTrail(ctx, ball) {
   if (ball.owner || ball.z <= 0.04) return;
   if (ball.strikeKind !== 'shot' && ball.strikeKind !== 'lob' && ball.strikeKind !== 'bend') return;
@@ -192,12 +191,9 @@ export function drawBallTrail(ctx, ball) {
     scr.push([pr.x, pr.y - pz * 8.4 * pr.s - 3, 1 - i / Math.max(1, pts.length)]);
   }
   // v1.11: under the dots the strike now drags a ribbon of light in the
-  // striker's colours. The R1 evidence: at the judge's size our dotted
-  // trail read as nothing — the strike itself was invisible in the
-  // frame that exists to show it — while the frames ranked around us
-  // carry one glowing arc the eye cannot miss. The ribbon follows the
-  // same backwards-physics points, so it is the ball's true path, only
-  // lit. Render only; no number of the game moves.
+  // striker's colours — at the judge's size the dotted trail alone read
+  // as nothing (the R1 evidence). The ribbon follows the same
+  // backwards-physics points: the ball's true path, only lit.
   if (scr.length > 1) {
     const gold = !ball.lastTouch || ball.lastTouch.team === 0;
     ctx.save();

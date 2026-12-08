@@ -12,7 +12,7 @@ import { drawSceneWindow } from '../art/scene.js';
 // numbers as tiles, the cup ladder with the decider's rung starred,
 // and the cup's next step as its buttons; at its right a broadcast
 // WINDOW holds the whole pitch with the decider frozen under his
-// banner. Every number is read off the match's own tracked stats.
+// banner. Every number off the match's own tracked stats.
 export function drawFulltime(ctx, ui, match, view = {}) {
   const s = match.score;
   const lastGoal = match.goals[match.goals.length - 1];
@@ -111,11 +111,9 @@ export function drawFulltime(ctx, ui, match, view = {}) {
   }
   // the night as a ladder of its own beats — the goals themselves, in
   // order, each tile a rung and each rung ticked; the decider's rung
-  // carries the star. A short night fills its empty rungs with the
-  // whistle marks it did reach.
-  // in a cup tie the ladder is the run itself — the rounds the club
-  // has played, with their true scores, dealt by cup.js; an
-  // exhibition keeps the night's beats, as it always has
+  // carries the star. In a cup tie the ladder is the run itself —
+  // the rounds the club has played, with their true scores, dealt
+  // by cup.js; an exhibition keeps the night's beats
   const cupTiles = view.cupTiles ?? match.cupTiles;
   text(ctx, cupTiles ? 'THE CUP RUN, IN ROUNDS' : 'THE NIGHT, IN BEATS', 56, y + 14, { size: 11.5, weight: 700, color: INK.tealDeep });
   const beats = cupTiles

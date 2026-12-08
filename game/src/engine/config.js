@@ -3,8 +3,7 @@
 // speeds, the keeper's reach, the wind bands and the palette. The
 // scheme (deep navy base, ivory cream paper, red primary, gold for
 // Kestrel and the light) is a deliberate, owner-ordered deviation
-// from the team's TEAL+CREAM palette for this entry only; the INK
-// field names keep their old shape — the values are the scheme.
+// from the team's TEAL+CREAM palette for this entry only.
 
 export const PITCH_W = 105;          // logical pitch length, in units
 export const PITCH_H = 68;           // logical pitch width, in units
@@ -73,8 +72,8 @@ export const INK = {
 // side, so a Kestrel–Dockside tie puts every man where the old two-club
 // game put him. Keeper shirts are loud and distinct per club; `ink` is
 // the number colour, `letter` rides the shield. Dockside's kit is brick
-// red, while Voss's keeper shirt stays purple — she is the
-// character the R1 judge already knows, ring, silver streak and all.
+// red, while Voss's keeper shirt stays purple — the character the R1
+// judge already knows, ring, silver streak and all.
 export const SHAPE_POINTS = [[6, 34], [26, 17], [26, 51], [46, 34], [63, 34]];
 export const TEAMS = [
   {

@@ -78,9 +78,8 @@ export class Player {
 
 // makeSquads — the two sides of a fixture, fresh legs, in the shirts
 // config.js deals their clubs. Every club fields the canonical shape;
-// the away side is the home shape mirrored, so the default fixture —
-// Kestrel Gold at home to Dockside Red — stands every man exactly
-// where the two-club game always stood him.
+// the away side is the home shape mirrored, so the default fixture
+// stands every man where the two-club game always stood him.
 const SHAPE_NOS = [1, 4, 5, 8, 9];
 const SHAPE_ROLES = ['GK', 'DF', 'DF', 'MID', 'FWD'];
 

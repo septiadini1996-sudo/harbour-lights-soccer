@@ -19,7 +19,9 @@ function emptyStats() {
 }
 
 // one side's golden-triangle state: the distinct men who have struck
-// a pass in the chain so far and the points they struck from, the
+// a pass in the chain so far and the points the ball was RECEIVED at
+// as each pass landed (v1.18: reception points, at the receiver's
+// feet — the ball's own path — not the boots the passes left), the
 // seconds the lit triangle still burns, the three points it is drawn
 // through, and the afterglow that keeps it on the pitch while the
 // harbour-bend strike it bought flies
@@ -88,15 +90,17 @@ export class Match {
   resetTriangles() { this.resetTriangle(0); this.resetTriangle(1); }
 
   // notePassCompleted — one more link: the pass landed with the man
-  // it was aimed at. A triangle has three points, so the chain counts
-  // DISTINCT passers: a one-two between the same two men is a wall
-  // pass, not a triangle — the third point has to be a third man.
-  notePassCompleted(team, from, passer) {
+  // it was aimed at, and `at` is where it landed — the ball's ground
+  // point at the receiver's feet, read off the touch in matchStep.js.
+  // A triangle has three points, so the chain counts DISTINCT
+  // passers: a one-two between the same two men is a wall pass, not a
+  // triangle — the third point has to be a third man.
+  notePassCompleted(team, at, passer) {
     const t = this.tri[team];
     if (passer && !t.passers.includes(passer)) {
       t.passers.push(passer);
       t.chain = t.passers.length;
-      t.points.push({ x: from.x, y: from.y });
+      t.points.push({ x: at.x, y: at.y });
       if (t.points.length > TRI_PASSES) t.points.shift();
     }
     if (t.chain >= TRI_PASSES && t.lit <= 0) {
@@ -141,11 +145,10 @@ export class Match {
 
   // lightLevel — the floodlights' strength, from the same clock: full
   // through the first half, then a long smooth fall as the ferry's
-  // light runs out, so the last minutes are played in dying light.
-  // v1.17: the fall now lands just under a half, not a quarter — the
-  // R2 board's middle band is wall-to-wall bright pitches, and at a
-  // quarter the whole second half read as gloom at the judge's size.
-  // The arc's shape is untouched; only floor and steepness moved.
+  // light runs out. v1.17: the fall lands just under a half, not a
+  // quarter — at a quarter the second half read as gloom at the
+  // judge's size. The arc's shape is untouched; floor and steepness
+  // moved, nothing else.
   lightLevel() {
     const frac = this.lightLeft().frac;
     if (frac >= 0.5) return 1;

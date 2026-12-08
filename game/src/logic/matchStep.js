@@ -133,7 +133,7 @@ import {
       // but never her own throw come straight back: a punt tops out
       // below her reach and is still beside her for its first steps,
       // so gathering it again froze whole matches (the freeze Cio
-      // found in her hands, 8 Dec). Until another man has struck it,
+      // found in her hands, 8 Dec) — until another man strikes it,
       // a ball she has just thrown is not hers to catch
       const herOwnThrow = ball.lastTouch === keeper && ball.strikeKind === 'punt';
       if (!herOwnThrow && dKeep < 3.1 && ball.z < KEEPER_REACH_Z && (ball.speed() > 2 || dKeep < 1.6)) {
@@ -175,15 +175,19 @@ import {
       if (taker) {
         // the golden triangle's bookkeeping, read off the touch itself:
         // a pass that lands with the man it was aimed at extends his
-        // side's chain (a keeper's punt starts a new count, it does not
-        // extend one); a pass cut out, or a loose ball gathered by
-        // either side, ends the chain it belonged to
+        // side's chain (a keeper's punt starts a new count, not an
+        // extension); a pass cut out, or a loose ball gathered by
+        // either side, ends the chain it belonged to. The point the
+        // chain records is the RECEIVING point — the ball's own spot
+        // at this touch, at the receiver's feet — never the boot it
+        // left: the drawn triangle is the ball's own path, foot to
+        // foot (v1.18, on Cio's reading of the reference frame)
         const passer = ball.lastTouch, kind = ball.strikeKind;
         const completed = ball.intended === taker && passer && passer.team === taker.team;
         if (completed) {
           m.stats[taker.team].passDone++;
           if ((kind === 'pass' || kind === 'through') && !passer.isKeeper) {
-            m.notePassCompleted(taker.team, ball.flightStart ?? { x: passer.x, y: passer.y }, passer);
+            m.notePassCompleted(taker.team, { x: ball.x, y: ball.y }, passer);
           } else {
             m.resetTriangle(taker.team);
           }
@@ -281,8 +285,7 @@ import {
     // the celebration gathers (the one behaviour Cio's v1.8 mandate
     // opened): the scorer's three nearest team-mates are called in to
     // a loose arc of spots around him, and idleWorld runs them in
-    // while the window lasts. Opponents, keepers and far men hold
-    // their places; the kickoff resets every man home as always.
+    // while the window lasts; everyone else holds their place.
     m.celebrants = new Map();
     const mates = m.squads[scoringTeam]
       .filter((p) => p !== scorer && !p.isKeeper)

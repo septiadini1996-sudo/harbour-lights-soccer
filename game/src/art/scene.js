@@ -19,8 +19,7 @@ function rgbaOf(hex, a) {
 export function drawPlayersAndBall(ctx, match, time) {
   // the rim the dying light lends the men: nothing while the lamps are
   // full, a full edge of warm light by the time they fail toward their
-  // floor (v1.17: the floor rose to 0.45, so the rim's own curve moved
-  // up with it — the men are edged as the light goes, as ever)
+  // floor (v1.17: the floor rose to 0.45, the rim's curve with it)
   const level = match.lightLevel ? match.lightLevel() : 1;
   const rim = clamp((0.85 - level) / 0.45, 0, 1);
   // v1.17: figures render at 1.85 — the R2 middle band carries
@@ -85,8 +84,8 @@ export function drawPlayersAndBall(ctx, match, time) {
     ctx.fillRect(pr.x - w / 2, pr.y - BAR_Y * pr.s, w * frac, 3.6);
     // name plates: the man on the ball, the woman to beat, the scorer
     // in his celebration and the man under the player's hands carry
-    // their names over their heads. Everyone else stays anonymous — a
-    // frame with ten plates would read as a roster, not a match.
+    // their names; everyone else stays anonymous — ten plates would
+    // read as a roster, not a match
     const plate = (match.phase === 'goal' && match.lastScorer === p) || p.voss
       || (match.ball.owner === p && !p.isKeeper) || isActive
       ? (p.name.split(' ').pop() ?? p.name).toUpperCase() : null;
@@ -102,10 +101,9 @@ export function drawPlayersAndBall(ctx, match, time) {
       ctx.textAlign = 'center';
       ctx.fillText(plate, pr.x + 4, py0 + 12);
     }
-    // v1.16: the man hunting the carrier wears his job over his head —
-    // a small red PRESS tab, so a still frame says who is doing the
-    // hunting the tactic cards price. Only while play is live, and
-    // never under a name plate: the two would fight for the same air.
+    // v1.16: the man hunting the carrier wears a small red PRESS tab,
+    // so a still frame says who hunts. Only while play is live, and
+    // never under a name plate: the two would fight for the same air
     if (!plate && p.state === 'press' && match.phase === 'play') {
       const tw = 46 * pr.s, th = 15 * pr.s;
       const tx0 = pr.x - tw / 2, ty0 = pr.y - BAR_Y * pr.s - th - 3;
@@ -138,10 +136,8 @@ export function drawPlayersAndBall(ctx, match, time) {
   ctx.beginPath(); ctx.arc(bx - br * 0.62, by - br * 0.4, br * 0.2, 0, Math.PI * 2); ctx.fill();
   ctx.beginPath(); ctx.arc(bx + br * 0.6, by + br * 0.42, br * 0.2, 0, Math.PI * 2); ctx.fill();
   // v1.11: a lob riding above the keeper's reach says so, in numbers,
-  // while it is still in the air — the one mechanic this game is built
-  // on (she takes everything below 2.2; the lob climbs past 3) made
-  // visible and labelled in the still frame, not only promised on the
-  // cover. Read from the ball's own state; nothing is simulated here.
+  // while it is still in the air (she takes everything below 2.2; the
+  // lob climbs past 3) — read from the ball's own state.
   if (!ball.owner && ball.strikeKind === 'lob' && ball.z > KEEPER_REACH_Z && Math.abs(ball.vx) > 10
     && ((ball.vx > 0 && ball.x > 55) || (ball.vx < 0 && ball.x < 50))) {
     const label = `${ball.vx > 0 ? "ABOVE VOSS'S REACH" : "ABOVE HALE'S REACH"} · z ${ball.z.toFixed(1)}`;
@@ -157,9 +153,8 @@ export function drawPlayersAndBall(ctx, match, time) {
     ctx.fillText(label, cx0 + cw / 2 + 4, cy0 + 14);
   }
   // v1.16: a harbour-bend strike in the air says what is bending it,
-  // in numbers, while it flies — the multiplier it rides and the wind
-  // doing the work, read off the ball's own state and the wind's own
-  // power, the same honesty as the lob's chip above
+  // in numbers, while it flies — the multiplier and the wind's power,
+  // read off the ball's own state, the lob chip's same honesty
   if (!ball.owner && ball.strikeKind === 'bend' && ball.z > 0.05 && Math.abs(ball.vx) > 10 && match.wind) {
     const w = match.wind;
     const arrows = ['→', '↘', '↓', '↙', '←', '↖', '↑', '↗'];
@@ -191,9 +186,8 @@ export function drawPlayersAndBall(ctx, match, time) {
 
 // drawScene — the whole world behind any screen: harbour, stands, crowd,
 // floodlights, pitch, players and ball, in that order. The match's light
-// level runs through all of it: the world is mixed darker, veiled at the
-// edges, and the pools shrink — but the men and the ball are drawn last,
-// at full strength, so they stand out of the dying light
+// level runs through all of it — the world sinks, the men and the ball
+// are drawn last at full strength, standing out of the dying light
 export function drawScene(ctx, match, crowd, time) {
   const level = match && match.lightLevel ? match.lightLevel() : 1;
   drawHarbour(ctx, time, level, !!(match && match.phase === 'fulltime'));

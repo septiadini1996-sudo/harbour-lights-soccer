@@ -1,6 +1,6 @@
 // wind.js — the harbour wind: one vector for the whole match that veers up to
 // ±35° every twenty seconds or so, throws gusts, and bends any ball it can
-// reach — a flying ball fully, a rolling ball by a third.
+// reach — a flying ball fully, a rolling ball by a third
 
 import { WIND_BANDS, WIND_MAX_VEER, WIND_SHIFT_SECONDS, WIND_AIRBORNE, WIND_GROUND, createRng } from './config.js';
 

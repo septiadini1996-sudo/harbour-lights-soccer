@@ -1,6 +1,6 @@
 // ball.js — the ball: it travels, it rises, the wind bends it. Ground friction
 // is exponential so a struck pass visibly runs out of legs; height (z) is a
-// real arc under gravity, and the ground shadow stays behind to show it.
+// real arc under gravity, and the ground shadow stays behind.
 
 import { BALL_DRAG, BALL_GRAVITY, BEND_MULT, PITCH_H, PITCH_W, clamp } from '../engine/config.js';
 
@@ -52,8 +52,7 @@ export class Ball {
     if (wind) {
       wind.bend(this, dt);
       // the harbour bend: a strike taken while the golden triangle
-      // burned rides the same wind BEND_MULT times harder in total —
-      // the extra share is the wind's own bend, applied again on top
+      // burned rides the same wind BEND_MULT times harder in total
       if (this.strikeKind === 'bend') wind.bend(this, dt * (BEND_MULT - 1));
     }
     const dragK = Math.exp(-BALL_DRAG * dt);

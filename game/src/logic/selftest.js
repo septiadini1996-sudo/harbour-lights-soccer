@@ -1,6 +1,7 @@
 // selftest.js — the in-page selftest the whole build is verified by:
-// twenty-three checks, from the keeper's hands to the dying light —
-// v1.16 adds the golden triangle, the harbour bend and the cup.
+// twenty-four checks, from the keeper's hands to the dying light —
+// v1.16 adds the golden triangle, the harbour bend and the cup;
+// v1.18 holds the triangle's nodes to the reception points.
 
 import { Match } from './match.js';
 import { Crowd } from './crowd.js';
@@ -190,23 +191,44 @@ export function runSelftest() {
     const mid = G[3], fwd = G[4], df = G[2];
     mid.x = 46; mid.y = 34; fwd.x = 58; fwd.y = 28;
     tm.ball.owner = mid; tm.ball.lastTouch = mid;
+    // v1.18: the stage also remembers, for each of the three passes,
+    // the boot it left (the ball's flightStart at the strike) and the
+    // ground point where it landed with its receiver (the ball's own
+    // spot on the step the take happens) — the check below holds the
+    // lit triangle's nodes to the second list, never the first
+    const strikes = [], receipts = [];
     const stepUntilOwner = (p) => {
       for (let i = 0; i < 240; i++) {
         tm.update(1 / 30);
-        if (tm.ball.owner === p) return true;
+        if (tm.ball.owner === p) { receipts.push({ x: tm.ball.x, y: tm.ball.y }); return true; }
         if (tm.phase !== 'play') return false;
       }
       return false;
     };
     strikePass(tm, mid, fwd, false);
+    strikes.push({ ...tm.ball.flightStart });
     const got1 = stepUntilOwner(fwd);
-    if (got1) strikePass(tm, fwd, df, false);
+    if (got1) { strikePass(tm, fwd, df, false); strikes.push({ ...tm.ball.flightStart }); }
     const got2 = got1 && stepUntilOwner(df);
-    if (got2) strikePass(tm, df, mid, false);
+    if (got2) { strikePass(tm, df, mid, false); strikes.push({ ...tm.ball.flightStart }); }
     const got3 = got2 && stepUntilOwner(mid);
     add('three chained passes light the golden triangle',
       !!got3 && tm.tri[0].litCount >= 1 && (tm.tri[0].lit > 0 || tm.tri[0].verts),
       `landed=${[got1, got2, got3].filter(Boolean).length}/3 lit=${tm.tri[0].litCount} chain=${tm.tri[0].chain}`);
+    // the nodes are the reception points, foot to foot (v1.18): on
+    // the pre-v1.18 code the chain recorded the strike points, so the
+    // verts would sit on the boots the passes left — this check
+    // cannot pass there, and the strike points here are a full pass
+    // away from the feet the ball landed at
+    const verts = tm.tri[0].verts;
+    add('the triangle\u2019s nodes stand where the passes were received',
+      !!got3 && !!verts && verts.length === 3 && receipts.length === 3
+        && verts.every((v, i) => Math.hypot(v.x - receipts[i].x, v.y - receipts[i].y) < 0.6)
+        && verts.every((v, i) => Math.hypot(v.x - strikes[i].x, v.y - strikes[i].y) > 5),
+      verts && receipts.length === 3
+        ? `node-to-reception ${verts.map((v, i) => Math.hypot(v.x - receipts[i].x, v.y - receipts[i].y).toFixed(1)).join('/')}`
+          + ` · node-to-strike ${verts.map((v, i) => Math.hypot(v.x - strikes[i].x, v.y - strikes[i].y).toFixed(1)).join('/')}`
+        : 'the scripted chain never lit');
   }
 
   // the harbour bend, isolated: the same strike in the same gusty
