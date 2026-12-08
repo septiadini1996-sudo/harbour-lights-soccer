@@ -81,10 +81,7 @@ export function strikeShot(match, shooter, power, lob) {
   const aimY = farSide + (match.rng() - 0.5) * 3.2;
   const speed = lob ? LOB_SPEED : 70 + (95 - 70) * clamp(power, 0, 1);
   // the harbour bend: while his side's golden triangle burns, a struck
-  // shot — never a lob, the lob is already the high answer — rides the
-  // wind harder (ball.js applies the multiplier), and the triangle is
-  // spent in the striking: its points stay on the pitch for the
-  // afterglow, so the frame can show what bent the ball
+  // shot rides the wind harder, and the triangle is spent in the striking
   const tri = match.tri ? match.tri[shooter.team] : null;
   const bend = !lob && !!tri && tri.lit > 0;
   ball.intended = null;

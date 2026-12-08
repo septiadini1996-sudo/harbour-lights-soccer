@@ -131,10 +131,9 @@ import {
       const keeper = m.squads[t][0];
       const dKeep = dist(ball.x, ball.y, keeper.x, keeper.y);
       // but never her own throw come straight back: a punt tops out
-      // below her reach and is still beside her for its first steps,
-      // so gathering it again froze whole matches (the freeze Cio
-      // found in her hands, 8 Dec) — until another man strikes it,
-      // a ball she has just thrown is not hers to catch
+      // below her reach, and gathering it again froze whole matches
+      // (the freeze Cio found, 8 Dec) — a ball she has just thrown is
+      // not hers to catch until another man strikes it
       const herOwnThrow = ball.lastTouch === keeper && ball.strikeKind === 'punt';
       if (!herOwnThrow && dKeep < 3.1 && ball.z < KEEPER_REACH_Z && (ball.speed() > 2 || dKeep < 1.6)) {
         const wasShot = (ball.strikeKind === 'shot' || ball.strikeKind === 'lob' || ball.strikeKind === 'bend') && ball.lastTouch && ball.lastTouch.team !== t;
@@ -174,14 +173,10 @@ import {
       }
       if (taker) {
         // the golden triangle's bookkeeping, read off the touch itself:
-        // a pass that lands with the man it was aimed at extends his
-        // side's chain (a keeper's punt starts a new count, not an
-        // extension); a pass cut out, or a loose ball gathered by
-        // either side, ends the chain it belonged to. The point the
-        // chain records is the RECEIVING point — the ball's own spot
-        // at this touch, at the receiver's feet — never the boot it
-        // left: the drawn triangle is the ball's own path, foot to
-        // foot (v1.18, on Cio's reading of the reference frame)
+        // a landed pass extends his side's chain (a keeper's punt starts
+        // a new count); a cut-out pass or a gathered loose ball ends it.
+        // The recorded point is the RECEIVING point — at the receiver's
+        // feet — so the drawn triangle is the ball's own path (v1.18)
         const passer = ball.lastTouch, kind = ball.strikeKind;
         const completed = ball.intended === taker && passer && passer.team === taker.team;
         if (completed) {

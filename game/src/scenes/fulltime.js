@@ -7,12 +7,8 @@ import { drawBroadcastBar } from './matchHud.js';
 import { drawSceneWindow } from '../art/scene.js';
 
 // drawFulltime — the ledger: who scored, what the numbers say, what
-// the keepers did. An eyebrow, the winner's name at display size, the
-// rating, a score line with both shields, the scorers, the night's
-// numbers as tiles, the cup ladder with the decider's rung starred,
-// and the cup's next step as its buttons; at its right a broadcast
-// WINDOW holds the whole pitch with the decider frozen under his
-// banner. Every number off the match's own tracked stats.
+// the keepers did; at its right a broadcast WINDOW holds the whole
+// pitch with the decider frozen. Every number off tracked stats.
 export function drawFulltime(ctx, ui, match, view = {}) {
   const s = match.score;
   const lastGoal = match.goals[match.goals.length - 1];

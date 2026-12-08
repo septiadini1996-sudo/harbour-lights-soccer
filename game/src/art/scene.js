@@ -17,17 +17,16 @@ function rgbaOf(hex, a) {
 
 // drawPlayersAndBall — everyone on the pitch, far men first, then the ball
 export function drawPlayersAndBall(ctx, match, time) {
-  // the rim the dying light lends the men: nothing while the lamps are
-  // full, a full edge of warm light by the time they fail toward their
-  // floor (v1.17: the floor rose to 0.45, the rim's curve with it)
+  // the rim the dying light lends the men, growing as the lamps fail
+  // toward their floor (0.45 since v1.17)
   const level = match.lightLevel ? match.lightLevel() : 1;
   const rim = clamp((0.85 - level) / 0.45, 0, 1);
-  // v1.17: figures render at 1.85 — the R2 middle band carries
-  // big-headed men ±50–60px at the judge's view where ours at 1.42
-  // read as ±38px tokens. The figure's height and the bar over the
-  // head derive from the one scale so they can never drift apart.
+  // figures render at 1.85 (v1.17: the middle band's men read ±50–60px
+  // where ours at 1.42 read as tokens). FIG_TOP is the figure's tallest
+  // point — v1.20: the chibi tuft's tip, 37.2 — so the bar and plates
+  // ride over the heads, never through them.
   const FIG_SCALE = 1.85;
-  const FIG_TOP = 34.6 * FIG_SCALE;
+  const FIG_TOP = 37.2 * FIG_SCALE;
   const BAR_Y = FIG_TOP + 4;
   const all = [];
   for (let t = 0; t < 2; t++) for (const p of match.squads[t]) all.push(p);
@@ -135,9 +134,7 @@ export function drawPlayersAndBall(ctx, match, time) {
   ctx.beginPath(); ctx.arc(bx, by, br * 0.42, 0, Math.PI * 2); ctx.fill();
   ctx.beginPath(); ctx.arc(bx - br * 0.62, by - br * 0.4, br * 0.2, 0, Math.PI * 2); ctx.fill();
   ctx.beginPath(); ctx.arc(bx + br * 0.6, by + br * 0.42, br * 0.2, 0, Math.PI * 2); ctx.fill();
-  // v1.11: a lob riding above the keeper's reach says so, in numbers,
-  // while it is still in the air (she takes everything below 2.2; the
-  // lob climbs past 3) — read from the ball's own state.
+  // v1.11: a lob above the keeper's reach says so, in numbers, mid-flight
   if (!ball.owner && ball.strikeKind === 'lob' && ball.z > KEEPER_REACH_Z && Math.abs(ball.vx) > 10
     && ((ball.vx > 0 && ball.x > 55) || (ball.vx < 0 && ball.x < 50))) {
     const label = `${ball.vx > 0 ? "ABOVE VOSS'S REACH" : "ABOVE HALE'S REACH"} · z ${ball.z.toFixed(1)}`;
@@ -152,9 +149,7 @@ export function drawPlayersAndBall(ctx, match, time) {
     ctx.textAlign = 'center';
     ctx.fillText(label, cx0 + cw / 2 + 4, cy0 + 14);
   }
-  // v1.16: a harbour-bend strike in the air says what is bending it,
-  // in numbers, while it flies — the multiplier and the wind's power,
-  // read off the ball's own state, the lob chip's same honesty
+  // v1.16: a harbour-bend strike says what bends it, in numbers, mid-flight
   if (!ball.owner && ball.strikeKind === 'bend' && ball.z > 0.05 && Math.abs(ball.vx) > 10 && match.wind) {
     const w = match.wind;
     const arrows = ['→', '↘', '↓', '↙', '←', '↖', '↑', '↗'];
