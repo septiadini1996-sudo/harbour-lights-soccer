@@ -197,12 +197,12 @@ export function drawBallTrail(ctx, ball) {
   if (scr.length > 1) {
     const gold = !ball.lastTouch || ball.lastTouch.team === 0;
     ctx.save();
-    ctx.strokeStyle = gold ? 'rgba(242,178,52,0.55)' : 'rgba(194,62,42,0.55)';
-    ctx.lineWidth = 4.4;
+    ctx.strokeStyle = gold ? 'rgba(242,178,52,0.78)' : 'rgba(194,62,42,0.78)';
+    ctx.lineWidth = 5.8;
     ctx.lineCap = 'round';
     ctx.lineJoin = 'round';
-    ctx.shadowColor = gold ? 'rgba(242,178,52,0.85)' : 'rgba(194,62,42,0.85)';
-    ctx.shadowBlur = 9;
+    ctx.shadowColor = gold ? 'rgba(242,178,52,0.95)' : 'rgba(194,62,42,0.95)';
+    ctx.shadowBlur = 14;
     ctx.beginPath();
     ctx.moveTo(scr[0][0], scr[0][1]);
     for (let i = 1; i < scr.length; i++) ctx.lineTo(scr[i][0], scr[i][1]);

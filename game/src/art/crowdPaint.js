@@ -1,7 +1,7 @@
 // crowdPaint.js — the crowd as paint: heads and shoulders in the
 // stands, and the paper that falls over the pitch after a goal.
 
-
+import { shadeOf } from './project.js';
 
 export function drawCrowdDots(ctx, crowd) {
   for (const d of crowd.dots) {
@@ -9,11 +9,14 @@ export function drawCrowdDots(ctx, crowd) {
     // size the R1 crowd read as confetti texture while the frames
     // ranked around us are full of little people. Two shapes per
     // regular, same colours, same sway; the wave lift is untouched.
+    // v1.23: the head is lit well past the shoulders, so each little
+    // person separates from the dark stand behind him at thumbnail
     const y = d.y + crowd.liftOf(d);
-    ctx.fillStyle = d.colour;
+    ctx.fillStyle = shadeOf(d.colour, 0.12);
     ctx.beginPath();
     ctx.ellipse(d.x, y + d.size * 0.38, d.size * 1.02, d.size * 0.74, 0, 0, Math.PI * 2);
     ctx.fill();
+    ctx.fillStyle = shadeOf(d.colour, 0.45);
     ctx.beginPath();
     ctx.arc(d.x, y - d.size * 0.52, d.size * 0.6, 0, Math.PI * 2);
     ctx.fill();

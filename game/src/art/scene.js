@@ -60,7 +60,11 @@ export function drawPlayersAndBall(ctx, match, time) {
       face: p.face, runPhase: p.runPhase,
       dive: p.state === 'dive' ? (p.diveToY > p.y ? 1 : -1) : 0,
       celebrate: p.state === 'celebrate', time,
-      skin: skinFor(p.club, p.no), rim,
+      skin: skinFor(p.club, p.no),
+      // v1.23: the striker wears the warmest rim — the man who struck
+      // the ball in the air, or holds it now, is the frame's hero
+      rim: (match.ball.owner === p || (!match.ball.owner && match.ball.lastTouch === p))
+        ? Math.min(1, rim + 0.5) : rim,
       hair: HAIRS[(p.no * 2 + p.club) % HAIRS.length],
       hairStyle: hairStyleFor(p.club, p.no),
       socks: team.trim,

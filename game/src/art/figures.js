@@ -110,6 +110,17 @@ export function drawPlayerFigure(ctx, sx, sy, s, opt) {
   ctx.beginPath(); ctx.arc(-7.85 * s, (HY + 0.7) * s, 1.7 * s, 0, Math.PI * 2); ctx.fill();
   ctx.beginPath(); ctx.arc(7.85 * s, (HY + 0.7) * s, 1.7 * s, 0, Math.PI * 2); ctx.fill();
   ctx.beginPath(); ctx.arc(0, HY * s, HR * s, 0, Math.PI * 2); ctx.fill();
+  // v1.23: the face's own two tones — a shade field on the light's
+  // far side and a soft chin, so the face reads from SHADING at 512
+  // the way the reference's does, not from drawn features alone
+  ctx.save();
+  ctx.beginPath(); ctx.arc(0, HY * s, HR * s, 0, Math.PI * 2); ctx.clip();
+  ctx.globalAlpha = 0.42;
+  ctx.fillStyle = shadeOf(opt.skin, -0.16);
+  ctx.fillRect(1.6 * s, (HY - HR) * s, HR * s, HR * 2 * s);
+  ctx.globalAlpha = 0.30;
+  ctx.beginPath(); ctx.ellipse(0, (HY + 5.6) * s, 4.4 * s, 2.7 * s, 0, 0, Math.PI * 2); ctx.fill();
+  ctx.restore();
   // the head's edge (v1.19): a lighter dark line; the hair cap covers its crown
   ctx.strokeStyle = 'rgba(8,12,10,0.28)';
   ctx.lineWidth = 0.9 * s;
@@ -125,6 +136,11 @@ export function drawPlayerFigure(ctx, sx, sy, s, opt) {
   for (const sgn of [-1, 1]) {
     ctx.beginPath(); ctx.arc(sgn * 3.1 * s + 0.5 * s, (HY + 0.8) * s, 0.55 * s, 0, Math.PI * 2); ctx.fill();
   }
+  // v1.23: a soft nose point seated between the eyes and the mouth
+  ctx.globalAlpha = 0.55;
+  ctx.fillStyle = shadeOf(opt.skin, -0.38);
+  ctx.beginPath(); ctx.ellipse(0, (HY + 2.35) * s, 0.62 * s, 0.75 * s, 0, 0, Math.PI * 2); ctx.fill();
+  ctx.globalAlpha = 1;
   const hairCol = voss ? '#20242c' : opt.hair;
   ctx.strokeStyle = hairCol;
   ctx.lineWidth = 1.7 * s;
