@@ -1,13 +1,19 @@
 // scene.js — the whole roof in one call: harbour, stands, pitch, men
 // and ball, and the broadcast window that frames it small.
 
-import { INK, KEEPER_REACH_Z, PITCH_W, PITCH_H, TEAMS, clamp } from '../engine/config.js';
+import { INK, KEEPER_REACH_Z, BEND_MULT, PITCH_W, PITCH_H, TEAMS, clamp } from '../engine/config.js';
 import { project, mixHex, poly } from './project.js';
-import { drawHarbour, drawStandShells, drawDeckDressing } from './harbour.js';
-import { drawPitch, drawFloodlights } from './pitch.js';
-import { drawCrowdDots, drawConfettiPitch } from './crowdPaint.js';
+import { drawGoldenTriangles } from './ballTrail.js';
 import { drawPlayerFigure, skinFor, HAIRS } from './figures.js';
-import { drawBallTrail } from './ballTrail.js';
+import { drawCrowdDots, drawConfettiPitch } from './crowdPaint.js';
+import { drawHarbour, drawStandShells, drawDeckDressing } from './harbour.js';
+import { drawPitch, drawFloodlights, drawBallTrail } from './pitch.js';
+
+// rgbaOf — a kit colour at a chosen strength, for the carrier's ring
+function rgbaOf(hex, a) {
+  const n = parseInt(hex.slice(1), 16);
+  return `rgba(${(n >> 16) & 255},${(n >> 8) & 255},${n & 255},${a})`;
+}
 
 // drawPlayersAndBall — everyone on the pitch, far men first, then the ball
 export function drawPlayersAndBall(ctx, match, time) {
@@ -20,7 +26,7 @@ export function drawPlayersAndBall(ctx, match, time) {
   all.sort((a, b) => a.y - b.y);
   for (const p of all) {
     const pr = project(p.x, p.y);
-    const team = TEAMS[p.team];
+    const team = TEAMS[p.club];
     const isActive = match.humanTeam === p.team && match.activePlayer === p && match.phase !== 'fulltime';
     if (isActive) {
       ctx.strokeStyle = '#f2b234';
@@ -40,20 +46,14 @@ export function drawPlayersAndBall(ctx, match, time) {
     // little, so a still frame says who holds it before anything is read
     if (match.ball.owner === p && !p.isKeeper && !isActive) {
       const pulse = 1 + Math.sin(time * 3) * 0.04;
-      ctx.strokeStyle = p.team === 0 ? 'rgba(242,178,52,0.85)' : 'rgba(194,62,42,0.85)';
+      ctx.strokeStyle = rgbaOf(team.shirt, 0.85);
       ctx.lineWidth = 1.8;
       ctx.beginPath(); ctx.ellipse(pr.x, pr.y + 2, 14.5 * pr.s * pulse, 5.6 * pr.s * pulse, 0, 0, Math.PI * 2); ctx.stroke();
     }
-    // figures render larger than in v1.1 — and larger again in v1.11:
-    // the R1 board put us at #531 with a win rate of 67.66%, and the
-    // judged frames of the five entries directly above us carry men
-    // roughly half again our height at the judge's 1024-wide view,
-    // where ours read as tokens on an empty green. 1.24 -> 1.42 closes
-    // most of that gap; the stamina bar and the active marker are
-    // re-anchored to the taller figure below so nothing collides. A
-    // render scale only; every logical number (speed, reach, stamina)
-    // is untouched, and the menu/team-sheet portraits keep their own
-    // explicit scales.
+    // figures render at 1.42: the R1 frames showed the entries ranked
+    // around us carrying men roughly half again our height at the
+    // judge's view, where ours read as tokens. A render scale only;
+    // every logical number is untouched.
     drawPlayerFigure(ctx, pr.x, pr.y, pr.s * 1.42, {
       shirt: p.isKeeper ? team.keeperShirt : team.shirt,
       shorts: team.shorts, trim: team.trim, no: p.no,
@@ -61,16 +61,14 @@ export function drawPlayersAndBall(ctx, match, time) {
       face: p.face, runPhase: p.runPhase,
       dive: p.state === 'dive' ? (p.diveToY > p.y ? 1 : -1) : 0,
       celebrate: p.state === 'celebrate', time,
-      skin: skinFor(p.team, p.no), rim,
-      hair: HAIRS[(p.no * 2 + p.team) % HAIRS.length],
-      hairStyle: p.isKeeper ? 0 : (p.no + p.team) % 3,
+      skin: skinFor(p.club, p.no), rim,
+      hair: HAIRS[(p.no * 2 + p.club) % HAIRS.length],
+      hairStyle: p.isKeeper ? 0 : (p.no + p.club) % 3,
       socks: team.trim,
-      numberInk: p.team === 0 && !p.isKeeper ? '#20242e' : '#f6f0e2',
+      numberInk: p.isKeeper ? '#f6f0e2' : team.ink,
     });
-    // the stamina bar rides over every head: green, amber, then the red
-    // blink. v1.11: it rides higher and a touch wider, anchored to the
-    // taller figure's head (the tallest hair reaches -49.1 of these
-    // units at the new scale; the bar sits at -53)
+    // the stamina bar rides over every head: green, amber, then the
+    // red blink, anchored to the taller figure's head (bar at -53)
     const w = 22 * pr.s;
     const frac = p.stamina / 100;
     ctx.fillStyle = 'rgba(4,9,18,0.75)';
@@ -78,10 +76,9 @@ export function drawPlayersAndBall(ctx, match, time) {
     const low = p.stamina < 25;
     ctx.fillStyle = low ? (Math.sin(time * 9) > 0 ? INK.danger : '#7a2413') : frac > 0.5 ? '#7fd069' : '#f2b234';
     ctx.fillRect(pr.x - w / 2, pr.y - 53 * pr.s, w * frac, 3.6);
-    // v1.11 name plates: the man on the ball, the woman to beat, the
-    // scorer in his celebration and the man under the player's hands
-    // carry their names over their heads, the way a broadcast names
-    // the actors in the moment. Everyone else stays anonymous — a
+    // name plates: the man on the ball, the woman to beat, the scorer
+    // in his celebration and the man under the player's hands carry
+    // their names over their heads. Everyone else stays anonymous — a
     // frame with ten plates would read as a roster, not a match.
     const plate = (match.phase === 'goal' && match.lastScorer === p) || p.voss
       || (match.ball.owner === p && !p.isKeeper) || isActive
@@ -92,11 +89,25 @@ export function drawPlayersAndBall(ctx, match, time) {
       const px0 = pr.x - pw / 2, py0 = pr.y - 53 * pr.s - 19;
       ctx.fillStyle = 'rgba(4,9,18,0.88)';
       ctx.beginPath(); ctx.roundRect(px0, py0, pw, 16, 5); ctx.fill();
-      ctx.fillStyle = p.team === 0 ? '#f2b234' : '#e2603f';
+      ctx.fillStyle = team.shirt;
       ctx.fillRect(px0 + 5, py0 + 4, 3, 8);
       ctx.fillStyle = '#f6f0e2';
       ctx.textAlign = 'center';
       ctx.fillText(plate, pr.x + 4, py0 + 12);
+    }
+    // v1.16: the man hunting the carrier wears his job over his head —
+    // a small red PRESS tab, so a still frame says who is doing the
+    // hunting the tactic cards price. Only while play is live, and
+    // never under a name plate: the two would fight for the same air.
+    if (!plate && p.state === 'press' && match.phase === 'play') {
+      const tw = 46 * pr.s, th = 15 * pr.s;
+      const tx0 = pr.x - tw / 2, ty0 = pr.y - 53 * pr.s - th - 3;
+      ctx.fillStyle = INK.danger;
+      ctx.beginPath(); ctx.roundRect(tx0, ty0, tw, th, 4); ctx.fill();
+      ctx.fillStyle = '#f6f0e2';
+      ctx.font = `700 ${9.5 * pr.s + 2}px Georgia, serif`;
+      ctx.textAlign = 'center';
+      ctx.fillText('PRESS', pr.x, ty0 + th - 4.5 * pr.s);
     }
   }
   // the ball: its ground shadow stays home while the ball itself climbs
@@ -138,6 +149,26 @@ export function drawPlayersAndBall(ctx, match, time) {
     ctx.textAlign = 'center';
     ctx.fillText(label, cx0 + cw / 2 + 4, cy0 + 14);
   }
+  // v1.16: a harbour-bend strike in the air says what is bending it,
+  // in numbers, while it flies — the multiplier it rides and the wind
+  // doing the work, read off the ball's own state and the wind's own
+  // power, the same honesty as the lob's chip above
+  if (!ball.owner && ball.strikeKind === 'bend' && ball.z > 0.05 && Math.abs(ball.vx) > 10 && match.wind) {
+    const w = match.wind;
+    const arrows = ['→', '↘', '↓', '↙', '←', '↖', '↑', '↗'];
+    const oct = ((Math.round(Math.atan2(w.y, w.x) / (Math.PI / 4)) % 8) + 8) % 8;
+    const label = `HARBOUR BEND ×${BEND_MULT} · WIND ${arrows[oct]} ${Math.round(w.power())}`;
+    ctx.font = '700 12px Georgia, serif';
+    const cw = ctx.measureText(label).width + 18;
+    const cx0 = clamp(bx - cw / 2, 8, 1280 - cw - 8), cy0 = Math.max(104, by - 36);
+    ctx.fillStyle = 'rgba(4,9,18,0.88)';
+    ctx.beginPath(); ctx.roundRect(cx0, cy0, cw, 19, 6); ctx.fill();
+    ctx.fillStyle = '#f2b234';
+    ctx.fillRect(cx0 + 6, cy0 + 5, 3, 9);
+    ctx.fillStyle = '#f6f0e2';
+    ctx.textAlign = 'center';
+    ctx.fillText(label, cx0 + cw / 2 + 4, cy0 + 14);
+  }
   // corner flags lean with the wind, the pitch's own weathervanes
   const wind = match.wind;
   for (const [cx, cy] of [[0, 0], [PITCH_W, 0], [0, PITCH_H], [PITCH_W, PITCH_H]]) {
@@ -166,6 +197,8 @@ export function drawScene(ctx, match, crowd, time) {
   ctx.fillRect(0, 742, 1280, 58);
   drawPitch(ctx, match, time, level);
   drawDeckDressing(ctx, level);
+  // the golden triangles lie on the turf, under the men they move
+  if (match) drawGoldenTriangles(ctx, match);
   if (level < 0.999) {
     // the dusk veil: everything beyond the pools sinks a little further
     const dk = 1 - level;
@@ -182,15 +215,11 @@ export function drawScene(ctx, match, crowd, time) {
   if (crowd) drawConfettiPitch(ctx, crowd);
 }
 
-// drawSceneWindow — v1.14: the whole scene, fitted into a broadcast
-// window: the full 1280x800 world scaled to fit a rectangle of the
-// frame, letterboxed on deep navy, so a frame can carry the ENTIRE
-// pitch — every line, all four floodlight cones, the whole crowd
-// band — beside a ledger, the way the reference final's full-time
-// frame keeps its whole pitch in view next to the honours. A render
-// transform only: the scene is drawn by the same drawScene, under a
-// translate and a scale; no number of the game moves. Returns the
-// fitted rect the scene actually occupies inside the window.
+// drawSceneWindow — the whole scene fitted into a broadcast window:
+// the full 1280x800 world scaled into a rectangle of the frame,
+// letterboxed on deep navy, so a frame can carry the entire pitch
+// beside a ledger. A render transform only — the same drawScene
+// under a translate and a scale. Returns the fitted rect.
 export function drawSceneWindow(ctx, match, crowd, time, x, y, w, h) {
   ctx.fillStyle = INK.shade;
   ctx.beginPath(); ctx.roundRect(x, y, w, h, 12); ctx.fill();

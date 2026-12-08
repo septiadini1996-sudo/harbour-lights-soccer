@@ -10,11 +10,16 @@ export function measureDecider(seed) {
   const dt = 1 / 30;
   const m = new Match({ seed, windBand: 'breezy', humanTeam: -1, audio: null });
   let goalIdx = 0, bestKey = -1, firstBest = null, firstBestInWindow = null;
-  let climax = null;
+  let climax = null, deciderKind = null;
   for (let t = 0; t < 140; t += dt) {
     m.update(dt);
     if (m.phase === 'goal' && m.goals.length > 0) {
-      if (m.goals.length !== goalIdx) { goalIdx = m.goals.length; bestKey = -1; firstBest = null; firstBestInWindow = null; }
+      if (m.goals.length !== goalIdx) {
+        goalIdx = m.goals.length; bestKey = -1; firstBest = null; firstBestInWindow = null;
+        // the strike that scored is still on the ball in the goal
+        // window — the decider's kind is read off it, never inferred
+        deciderKind = m.ball.strikeKind;
+      }
       const g = m.goals[m.goals.length - 1];
       const scorer = m.squads[g.team].find((p) => p.no === g.no);
       if (scorer) {
@@ -33,7 +38,7 @@ export function measureDecider(seed) {
     }
     const b = m.ball;
     if (m.phase === 'play' && !b.owner && b.lastTouch && b.lastTouch.team === 0
-      && (b.strikeKind === 'shot' || b.strikeKind === 'lob')
+      && (b.strikeKind === 'shot' || b.strikeKind === 'lob' || b.strikeKind === 'bend')
       && b.vx > 15 && b.x >= 76 && b.x <= 103.5
       && Math.abs(b.y - 34) <= 17
       && b.flightStart && b.flightStart.x >= 68
@@ -46,7 +51,7 @@ export function measureDecider(seed) {
       const shooterD = Math.hypot(b.lastTouch.x - b.x, b.lastTouch.y - b.y);
       if (near >= 3 && shooterD < 13 && voss.x > 93) {
         const score = near * 10 + (voss.state === 'dive' ? 26 : 0) + (b.z > 0.3 ? 8 : 0)
-          + (b.x > 92 ? 7 : 0) + (b.strikeKind === 'lob' ? 4 : 0);
+          + (b.x > 92 ? 7 : 0) + (b.strikeKind === 'lob' ? 4 : 0) + (b.strikeKind === 'bend' ? 6 : 0);
         if (!climax || score > climax.score) {
           climax = { score, kind: b.strikeKind, vossState: voss.state, minute: m.elapsedMatchMinutes(), z: b.z, x: b.x };
         }
@@ -54,7 +59,7 @@ export function measureDecider(seed) {
     }
     if (m.phase === 'fulltime') break;
   }
-  return { cap: firstBestInWindow ?? firstBest, climax };
+  return { cap: firstBestInWindow ?? firstBest, climax, deciderKind };
 }
 
 // findGoldPhotoFinish — the tenth round's hunt, on the mended engine.
@@ -85,7 +90,26 @@ export function measureDecider(seed) {
 // game, then any decider from 75') and the old hunt stands behind
 // them all, so a scan that finds nothing changes nothing.
 export function findGoldPhotoFinish() {
-  let tier2 = null, tier3 = null;
+  // v1.16: the hunt wants the new story first, and says so in a
+  // ladder, because the first seed that merely clears the old bar is
+  // not the story this version exists to tell (the scan's first
+  // clearing seed on the new engine was a 5–4 with Voss never once
+  // denying — a ledger with our own antagonist missing from it).
+  // The ladder, all rungs inside the old gates (Gold by one, the
+  // decider Gold's at 75'–88', both sides scoring for the top rungs,
+  // the celebration packing three mates inside fifteen and two
+  // inside twelve):
+  //   FULL — the decider struck as a harbour bend, a lob climax over
+  //          a diving Voss in the same match, and Voss on the ledger
+  //          with a denial of her own;
+  //   BEND — a bend decider without the full set;
+  //   LOB  — the v1.10 story untouched: the lob climax, a plain or
+  //          lob decider, everything else as it always was;
+  //   then the old relaxed tiers, and the old hunt behind them all,
+  //   so a scan that finds nothing changes nothing. The scan runs its
+  //   full range now — a later FULL outranks an earlier LOB — which
+  //   is the price of preferring the story over the seed order.
+  let full = null, tierB = null, tierL = null, tier2 = null, tier3 = null;
   for (let s = huntEnv.baseSeed; s < huntEnv.baseSeed + 1200; s++) {
     const m = new Match({ seed: s * 13 + 3, windBand: 'breezy', humanTeam: -1, audio: null });
     m.fxGoal = (end) => huntEnv.crowd.erupt(end ? 1150 : 130);
@@ -94,14 +118,20 @@ export function findGoldPhotoFinish() {
     const diff = m.score[0] - m.score[1];
     const last = m.goals[m.goals.length - 1];
     if (diff !== 1 || last.team !== 0 || last.minute < 75 || last.minute > 88) continue;
-    const { cap, climax } = measureDecider(s * 13 + 3);
+    const { cap, climax, deciderKind } = measureDecider(s * 13 + 3);
     if (!cap || cap.mates < 3 || cap.mates12 < 2) continue;
-    if (!climax || climax.kind !== 'lob' || climax.score < 70 || climax.vossState !== 'dive') continue;
-    if (last.minute >= 80 && m.score[1] >= 1) return { s, match: m };
+    const lobClimax = !!climax && climax.kind === 'lob' && climax.score >= 70 && climax.vossState === 'dive';
+    const bendDecider = deciderKind === 'bend';
+    if (!lobClimax && !bendDecider) continue;
+    if (last.minute >= 80 && m.score[1] >= 1) {
+      if (bendDecider && lobClimax && m.vossSaves >= 1) { full = { s, match: m }; break; }
+      if (bendDecider && !tierB) tierB = { s, match: m };
+      if (lobClimax && !bendDecider && !tierL) tierL = { s, match: m };
+    }
     if (last.minute >= 80 && !tier2) tier2 = { s, match: m };
     if (!tier3) tier3 = { s, match: m };
   }
-  return tier2 ?? tier3 ?? null;
+  return full ?? tierB ?? tierL ?? tier2 ?? tier3 ?? null;
 }
 
 // findPhotoFinish — replay seeded matches to their whistle until one is

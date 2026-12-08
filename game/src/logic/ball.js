@@ -2,7 +2,7 @@
 // is exponential so a struck pass visibly runs out of legs; height (z) is a
 // real arc under gravity, and the ground shadow stays behind to show it.
 
-import { BALL_DRAG, BALL_GRAVITY, PITCH_H, PITCH_W, clamp } from '../engine/config.js';
+import { BALL_DRAG, BALL_GRAVITY, BEND_MULT, PITCH_H, PITCH_W, clamp } from '../engine/config.js';
 
 export class Ball {
   constructor() {
@@ -18,7 +18,7 @@ export class Ball {
     this.lastTouch = null;    // player who struck it last (goal credit, throw-ins)
     this.flightPeakZ = 0;     // highest point of the current flight (selftest reads it)
     this.flightStart = null;  // where the current strike left the boot
-    this.strikeKind = 'pass'; // pass | through | shot | lob | punt | dribble
+    this.strikeKind = 'pass'; // pass | through | shot | lob | bend | punt | dribble
   }
 
   // strike — send the ball toward a point at a set speed and a chosen peak height
@@ -49,7 +49,13 @@ export class Ball {
       this.z = 0; this.vz = 0;
       return;
     }
-    if (wind) wind.bend(this, dt);
+    if (wind) {
+      wind.bend(this, dt);
+      // the harbour bend: a strike taken while the golden triangle
+      // burned rides the same wind BEND_MULT times harder in total —
+      // the extra share is the wind's own bend, applied again on top
+      if (this.strikeKind === 'bend') wind.bend(this, dt * (BEND_MULT - 1));
+    }
     const dragK = Math.exp(-BALL_DRAG * dt);
     this.vx *= dragK; this.vy *= dragK;
     this.x += this.vx * dt;

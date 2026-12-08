@@ -106,6 +106,54 @@ export function huntClimax(minMinutes, seedCount) {
   return m;
 }
 
+// huntTriangleClimax — v1.16's first quarry, and the dossier's new
+// first frame: inside the photo-finish match itself, the instant a
+// harbour-bend strike is in flight with the golden triangle that
+// bought it still drawn on the pitch in its afterglow — numbered
+// nodes, dashed lines, the bend chip on the ball, Voss reading it
+// late. The scan replays the one seed huntClimax-style and scores the
+// bend's flight the same way; the winning instant is replayed step
+// for step, so the triangle the frame shows is the triangle the match
+// itself lit, at the points the passes were truly struck from.
+export function huntTriangleClimax() {
+  const pf = findGoldPhotoFinish();
+  if (!pf) return null;
+  const dt = 1 / 30;
+  const scan = new Match({ seed: pf.s * 13 + 3, windBand: 'breezy', humanTeam: -1, audio: null });
+  scan.fxGoal = (end) => huntEnv.crowd.erupt(end ? 1150 : 130);
+  let best = null, step = 0;
+  for (let t = 0; t < 140; t += dt) {
+    scan.update(dt);
+    step++;
+    const b = scan.ball;
+    const tri = scan.tri[0];
+    if (scan.phase === 'play' && !b.owner && b.strikeKind === 'bend'
+      && b.lastTouch && b.lastTouch.team === 0
+      && tri.afterglow > 0 && tri.verts
+      && b.vx > 15 && b.x >= 70 && b.x <= 103.5
+      && Math.abs(b.y - 34) <= 17
+      && scan.elapsedMatchMinutes() >= 55) {
+      let near = 0;
+      for (const sq of scan.squads) for (const p of sq) {
+        if (Math.hypot(p.x - b.x, p.y - b.y) < 17) near++;
+      }
+      const voss = scan.squads[1][0];
+      const shooterD = Math.hypot(b.lastTouch.x - b.x, b.lastTouch.y - b.y);
+      if (near >= 3 && shooterD < 14 && voss.x > 90) {
+        const score = near * 10 + (voss.state === 'dive' ? 26 : 0) + (b.z > 0.3 ? 8 : 0)
+          + (b.x > 92 ? 7 : 0) + 12;
+        if (!best || score > best.score) best = { step, score };
+      }
+    }
+    if (scan.phase === 'fulltime') break;
+  }
+  if (!best) return null;
+  const m = new Match({ seed: pf.s * 13 + 3, windBand: 'breezy', humanTeam: -1, audio: null });
+  m.fxGoal = (end) => huntEnv.crowd.erupt(end ? 1150 : 130);
+  for (let i = 0; i < best.step; i++) m.update(dt);
+  return m;
+}
+
 // huntSameMatchClimax — the second frame's quarry in the tenth round:
 // not any match's best strike, but the photo-finish match's own — the
 // decider's flight itself, frozen over the box it won. The replay runs
@@ -127,7 +175,7 @@ export function huntSameMatchClimax() {
     step++;
     const b = scan.ball;
     if (scan.phase === 'play' && !b.owner && b.lastTouch && b.lastTouch.team === 0
-      && (b.strikeKind === 'shot' || b.strikeKind === 'lob')
+      && (b.strikeKind === 'shot' || b.strikeKind === 'lob' || b.strikeKind === 'bend')
       && b.vx > 15 && b.x >= 76 && b.x <= 103.5
       && Math.abs(b.y - 34) <= 17
       && b.flightStart && b.flightStart.x >= 68
@@ -140,7 +188,7 @@ export function huntSameMatchClimax() {
       const shooterD = Math.hypot(b.lastTouch.x - b.x, b.lastTouch.y - b.y);
       if (near >= 3 && shooterD < 13 && voss.x > 93) {
         const score = near * 10 + (voss.state === 'dive' ? 26 : 0) + (b.z > 0.3 ? 8 : 0)
-          + (b.x > 92 ? 7 : 0) + (b.strikeKind === 'lob' ? 4 : 0);
+          + (b.x > 92 ? 7 : 0) + (b.strikeKind === 'lob' ? 4 : 0) + (b.strikeKind === 'bend' ? 6 : 0);
         // v1.11: within the SAME flight, the frozen instant rides to
         // the ball's peak — v1.10's catch froze the decider's lob at
         // z 2.58 of a flight that peaks at 3.21 a few steps later,

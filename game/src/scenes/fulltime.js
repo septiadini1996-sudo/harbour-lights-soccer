@@ -1,28 +1,20 @@
 // fulltime.js — the ledger at the whistle: champion, stars, scorers,
 // the night in beats, and the goal frozen beside it.
 
-import { INK, TEAMS } from '../engine/config.js';
+import { INK } from '../engine/config.js';
 import { paper, text, drawShield } from '../art/primitives.js';
 import { drawBroadcastBar } from './matchHud.js';
 import { drawSceneWindow } from '../art/scene.js';
 
-// drawFulltime — the ledger: who scored, what the numbers say, what Voss
-// did. v1.12: the frame split the way the reference final splits it.
-// v1.13: the rating and the story ladder joined the ledger, and the
-// decider's frozen moment took the scene beside it. v1.14 (Cio's
-// order, 8 Dec 08:45 — "Buat seperti ini" over the reference's
-// full-time frame itself): the ledger grows to the reference's
-// measure — an eyebrow, the champion's name at display size, the
-// rating, a score line carrying both clubs' shields, the scorers,
-// the night's numbers as a 2x2 grid of tiles, the ladder with its
-// rungs ticked and the decider's rung starred, and the two big
-// buttons inside the ledger — and the scene at the right becomes a
-// broadcast WINDOW holding the whole pitch: every line, all four
-// light cones, the full crowd band, the decider frozen under his
-// banner. A bar along the foot of the frame carries the scorer's
-// card, the wire's last line, and the controls, the way the
-// reference's frame runs its broadcast bar along the bottom. Every
-// number is still read off the match's own tracked stats.
+// drawFulltime — the ledger: who scored, what the numbers say, what
+// the keepers did. The sheet carries an eyebrow, the winner's name at
+// display size, the rating, a score line with both clubs' shields,
+// the scorers, the night's numbers as tiles, the cup ladder with its
+// rungs ticked and the decider's rung starred, and the cup's next
+// step as its buttons; at its right a broadcast WINDOW holds the
+// whole pitch with the decider frozen under his banner, and a bar
+// along the foot runs the scorer's card and the wire's last line.
+// Every number is read off the match's own tracked stats.
 export function drawFulltime(ctx, ui, match, view = {}) {
   const s = match.score;
   const lastGoal = match.goals[match.goals.length - 1];
@@ -49,7 +41,7 @@ export function drawFulltime(ctx, ui, match, view = {}) {
   paper(ctx, 28, 84, 552, 628, 14);
   const CX = 304;
   text(ctx, '★ FULL TIME — THE FERRY SAILS', CX, 122, { size: 12.5, weight: 700, align: 'center', color: INK.tealDeep });
-  text(ctx, winner >= 0 ? TEAMS[winner].name : 'HONOURS SHARED', CX, 168, { size: 44, weight: 700, align: 'center', color: INK.tealDeep });
+  text(ctx, winner >= 0 ? match.clubName(winner) : 'HONOURS SHARED', CX, 168, { size: 44, weight: 700, align: 'center', color: INK.tealDeep });
   // the rating line: label, stars, and the whistle, centred as one
   {
     const label = 'MATCH RATING ', starStr = '★'.repeat(stars) + '☆'.repeat(5 - stars), rest = ' · FULL TIME';
@@ -65,11 +57,12 @@ export function drawFulltime(ctx, ui, match, view = {}) {
     text(ctx, rest, rx + wL + wS, 196, { size: 13, weight: 700, color: INK.tealDeep });
   }
   // the score line, carrying both clubs' shields
-  drawShield(ctx, 150, 212, 34, 44, INK.gold, 'K', INK.tealDeep);
-  drawShield(ctx, 424, 212, 34, 44, TEAMS[1].shirt, 'D', INK.cream);
-  text(ctx, 'KES', 244, 243, { size: 15, weight: 700, align: 'right' });
+  const c0 = match.club(0), c1 = match.club(1);
+  drawShield(ctx, 150, 212, 34, 44, c0.shirt, c0.letter, c0.ink);
+  drawShield(ctx, 424, 212, 34, 44, c1.shirt, c1.letter, c1.ink);
+  text(ctx, c0.id, 244, 243, { size: 15, weight: 700, align: 'right' });
   text(ctx, `${s[0]} — ${s[1]}`, CX, 247, { size: 40, weight: 700, align: 'center' });
-  text(ctx, 'DOC', 364, 243, { size: 15, weight: 700 });
+  text(ctx, c1.id, 364, 243, { size: 15, weight: 700 });
   let y = 282;
   if (photo) {
     const verb = margin === 0 ? 'LEVELLED' : 'DECIDED';
@@ -83,7 +76,7 @@ export function drawFulltime(ctx, ui, match, view = {}) {
   const rowH = match.goals.length >= 5 ? 19 : 22;
   for (const g of match.goals) {
     text(ctx, `${g.minute}'  No.${g.no} ${g.name}`, 56, y, { size: 14.5 });
-    text(ctx, g.team === 0 ? 'KESTREL GOLD' : 'DOCKSIDE RED', 552, y, { size: 11.5, weight: 700, align: 'right', color: INK.tealDeep });
+    text(ctx, match.clubName(g.team), 552, y, { size: 11.5, weight: 700, align: 'right', color: INK.tealDeep });
     y += rowH;
   }
   ctx.strokeStyle = INK.tealBind; ctx.lineWidth = 1.4;
@@ -99,8 +92,8 @@ export function drawFulltime(ctx, ui, match, view = {}) {
   const avgA = (a.passDist / Math.max(1, a.passDone)).toFixed(1);
   const avgB = (b.passDist / Math.max(1, b.passDone)).toFixed(1);
   const tiles = [
-    ['POSSESSION', `${pa}%`, `DOCKSIDE ${100 - pa}%`],
-    ['SHOTS', `${a.shots} — ${b.shots}`, 'GOLD — DOCKSIDE'],
+    ['POSSESSION', `${pa}%`, `${c1.id} ${100 - pa}%`],
+    ['SHOTS', `${a.shots} — ${b.shots}`, `${c0.id} — ${c1.id}`],
     ['PASSES LANDED', `${a.passDone} — ${b.passDone}`, `ACCURACY ${accA}% — ${accB}%`],
     ['SAVES', `${a.saves} — ${b.saves}`, `AVG PASS ${avgA} — ${avgB}`],
   ];
@@ -122,8 +115,14 @@ export function drawFulltime(ctx, ui, match, view = {}) {
   // order, each tile a rung and each rung ticked; the decider's rung
   // carries the star. A short night fills its empty rungs with the
   // whistle marks it did reach.
-  text(ctx, 'THE NIGHT, IN BEATS', 56, y + 14, { size: 11.5, weight: 700, color: INK.tealDeep });
-  const beats = match.goals.slice(0, 3).map((g) => [`${g.minute}'`, (g.name.split(' ').pop() ?? g.name).toUpperCase(), g === lastGoal]);
+  // in a cup tie the ladder is the run itself — the rounds the club
+  // has played, with their true scores, dealt by cup.js; an
+  // exhibition keeps the night's beats, as it always has
+  const cupTiles = view.cupTiles ?? match.cupTiles;
+  text(ctx, cupTiles ? 'THE CUP RUN, IN ROUNDS' : 'THE NIGHT, IN BEATS', 56, y + 14, { size: 11.5, weight: 700, color: INK.tealDeep });
+  const beats = cupTiles
+    ? cupTiles.map((t) => [t.top, t.sub, !!t.star])
+    : match.goals.slice(0, 3).map((g) => [`${g.minute}'`, (g.name.split(' ').pop() ?? g.name).toUpperCase(), g === lastGoal]);
   for (const filler of [['0\'', 'UNDER FULL LIGHT', false], ['45\'', 'THE CARDS COME OUT', false], ['90\'', 'THE FERRY SAILS', false]]) {
     if (beats.length >= 3) break;
     beats.push(filler);
@@ -142,7 +141,7 @@ export function drawFulltime(ctx, ui, match, view = {}) {
   });
   y += 78;
   text(ctx, `LIGHT LEFT AT THE WHISTLE: ${match.lightLeft().text} — THEN THE ROOF WENT DARK`, CX, y + 4, { size: 11, align: 'center', color: INK.tealDeep, weight: 700 });
-  ui.button(ctx, 'again', 56, 656, 240, 46, 'PLAY AGAIN', { primary: true });
+  ui.button(ctx, view.id ?? 'again', 56, 656, 240, 46, view.label ?? 'PLAY AGAIN', { primary: true });
   ui.button(ctx, 'menu', 312, 656, 240, 46, 'BACK TO MENU');
 
   // ---- the banner over the window ----------------------------------
@@ -175,7 +174,7 @@ export function drawFulltime(ctx, ui, match, view = {}) {
   const wire = match.goals.length === 0
     ? 'FULL TIME — NO GOALS; THE KEEPERS OWNED THE NIGHT, AND THE FERRY SAILS'
     : winner >= 0
-      ? `FULL TIME — ${TEAMS[winner].name} TAKE THE ROOFTOP, ${s[0]}—${s[1]}; THE FERRY SAILS AND THE LIGHTS GO OUT`
+      ? `FULL TIME — ${match.clubName(winner)} TAKE THE ROOFTOP, ${s[0]}—${s[1]}; THE FERRY SAILS AND THE LIGHTS GO OUT`
       : `FULL TIME — LEVEL AT ${s[0]}—${s[1]}; THE FERRY SAILS WITH THE ROOF SHARED`;
   text(ctx, 'ROOF WIRE', 356, 756, { size: 10.5, weight: 700, color: INK.gold });
   text(ctx, wire, 356, 774, { size: 11.5, color: INK.cream });

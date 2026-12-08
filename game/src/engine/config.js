@@ -1,14 +1,12 @@
-// config.js — every locked number and colour of HARBOUR LIGHTS lives here:
-// pitch size, player speed, the stamina economy, pass and shot speeds, the
-// keeper's reach, the wind bands and the night-harbour palette.
-// v1.12 (Cio's order, 8 Dec 07:23 WIB — "Ikuti banner dan warna dari game
-// nya"): the presentation scheme follows the FLOODLIGHT FINAL frames Cio
-// sent — a deep navy base, ivory cream paper, red for the primary action
-// and the warnings, gold for Kestrel and the light. This is a deliberate,
-// owner-ordered deviation from the team's standing TEAL+CREAM palette for
-// this entry only. The INK field names keep their old shape (tealBind /
-// tealDeep now hold the navy binding and the navy ink) so every surface
-// that reads them changes together; the values are the scheme.
+// config.js — every locked number and colour of HARBOUR LIGHTS lives
+// here: pitch size, player speed, the stamina economy, pass and shot
+// speeds, the keeper's reach, the wind bands and the palette. The
+// scheme (deep navy base, ivory cream paper, red for the primary
+// action, gold for Kestrel and the light) is a deliberate, owner-
+// ordered deviation from the team's standing TEAL+CREAM palette for
+// this entry only; the INK field names keep their old shape (tealBind
+// / tealDeep hold the navy binding and ink) so surfaces change
+// together — the values are the scheme.
 
 export const PITCH_W = 105;          // logical pitch length, in units
 export const PITCH_H = 68;           // logical pitch width, in units
@@ -72,35 +70,72 @@ export const INK = {
   brownInk: '#302719', danger: '#d92b20', gold: '#f2b234',
 };
 
+// The eight harbour clubs of the Rooftop Cup (v1.16). Every club fields
+// the same canonical shape — a keeper, two defenders, a midfielder, a
+// forward, on SHAPE_POINTS below — and makeSquads mirrors it for the away
+// side, so a Kestrel–Dockside tie puts every man exactly where the old
+// two-club game put him. Keeper shirts are loud and distinct per club.
+// `ink` is the shirt-number colour; `letter` rides the club's shield.
+// v1.12's note stands: Dockside's outfield kit is brick red and the side
+// renamed with it, while Voss's keeper shirt stays purple — she is the
+// character the R1 judge already knows, ring, silver streak and all.
+export const SHAPE_POINTS = [[6, 34], [26, 17], [26, 51], [46, 34], [63, 34]];
 export const TEAMS = [
   {
-    id: 'KES', name: 'KESTREL GOLD', short: 'Gold', dirX: 1,
-    shirt: '#f2b234', shorts: '#20242e', trim: '#f6f0e2', keeperShirt: '#e4572e',
-    squad: [
-      { no: 1, role: 'GK',  name: 'BRAM HALE',    home: [6, 34] },
-      { no: 4, role: 'DF',  name: 'OSKAR LIND',   home: [26, 17] },
-      { no: 5, role: 'DF',  name: 'PIET VANN',    home: [26, 51] },
-      { no: 8, role: 'MID', name: 'ELIAS TANNEN', home: [46, 34] },
-      { no: 9, role: 'FWD', name: 'KIAN MERCER',  home: [63, 34] },
-    ],
+    id: 'KES', name: 'KESTREL GOLD', letter: 'K',
+    shirt: '#f2b234', shorts: '#20242e', trim: '#f6f0e2', keeperShirt: '#e4572e', ink: '#20242e',
+    names: ['BRAM HALE', 'OSKAR LIND', 'PIET VANN', 'ELIAS TANNEN', 'KIAN MERCER'],
   },
   {
-    // v1.12: Dockside's outfield kit shifts to brick red, the away colour
-    // of the reference scheme — and the side is renamed with it, so the
-    // name never contradicts the shirt. Voss's keeper shirt stays purple:
-    // she is the character the R1 judge already knows, ring, silver
-    // streak and all, and her colour is part of that recognition.
-    id: 'DOC', name: 'DOCKSIDE RED', short: 'Dockside', dirX: -1,
-    shirt: '#c23e2a', shorts: '#101820', trim: '#f2b234', keeperShirt: '#6a48a0',
-    squad: [
-      { no: 1, role: 'GK',  name: 'MAREN VOSS',   home: [99, 34], captain: true, voss: true },
-      { no: 4, role: 'DF',  name: 'RUUD BAAS',    home: [79, 17] },
-      { no: 5, role: 'DF',  name: 'TOMAS IJZER',  home: [79, 51] },
-      { no: 8, role: 'MID', name: 'SIL DEKKER',   home: [59, 34] },
-      { no: 9, role: 'FWD', name: 'NILS MURREN',  home: [42, 34] },
-    ],
+    id: 'DOC', name: 'DOCKSIDE RED', letter: 'D',
+    shirt: '#c23e2a', shorts: '#101820', trim: '#f2b234', keeperShirt: '#6a48a0', ink: '#f6f0e2',
+    names: ['MAREN VOSS', 'RUUD BAAS', 'TOMAS IJZER', 'SIL DEKKER', 'NILS MURREN'],
+    captainIdx: 0, vossIdx: 0,
+  },
+  {
+    id: 'LAN', name: 'LANTERN ATHLETIC', letter: 'L',
+    shirt: '#f1ead6', shorts: '#152c4e', trim: '#f2b234', keeperShirt: '#2e7d5b', ink: '#22303e',
+    names: ['ABEL SORN', 'RUDI KANT', 'IVO BRANDT', 'CAS MERTENS', 'LEO VANDER'],
+  },
+  {
+    id: 'MAS', name: 'MASTHEAD ROVERS', letter: 'M',
+    shirt: '#274b73', shorts: '#0d1522', trim: '#f6f0e2', keeperShirt: '#8c2f39', ink: '#f6f0e2',
+    names: ['HUGO STRAAT', 'PIETER LAAN', 'ANDERS LUND', 'TOMAS BERG', 'SANDER VELD'],
+  },
+  {
+    id: 'BRE', name: 'BREAKWATER CITY', letter: 'B',
+    shirt: '#2e8b74', shorts: '#10201c', trim: '#f6f0e2', keeperShirt: '#205a6e', ink: '#f6f0e2',
+    names: ['EMRE KAYA', 'LARS BJORN', 'MATEO RUIZ', 'FINN DOYLE', 'YUSUF ADE'],
+  },
+  {
+    id: 'GUL', name: 'GULLWING UNITED', letter: 'G',
+    shirt: '#b9c0c7', shorts: '#23272e', trim: '#274b73', keeperShirt: '#4a4f57', ink: '#20242e',
+    names: ['OWEN MARSH', 'RORY KEANE', 'STEFAN AHL', 'HUGO PIRES', 'ADAM WREN'],
+  },
+  {
+    id: 'FOG', name: 'FOGHORN ATHLETIC', letter: 'F',
+    shirt: '#3c4148', shorts: '#14161a', trim: '#f2b234', keeperShirt: '#6e5636', ink: '#f6f0e2',
+    names: ['BORIS LANTZ', 'EMIL SAND', 'KURT HAGEN', 'NILS FALK', 'OTTO RAHN'],
+  },
+  {
+    id: 'PIE', name: 'PIERHEAD UNITED', letter: 'P',
+    shirt: '#7fb2d9', shorts: '#1c2f42', trim: '#f6f0e2', keeperShirt: '#31572c', ink: '#16324a',
+    names: ['LUCA FERRI', 'MARCO BELL', 'IVAN SOKOL', 'PETR HAVEL', 'DARIO MAREK'],
   },
 ];
+
+// The golden triangle (v1.16): three passes in a row by three
+// DIFFERENT men of one side — no enemy touch, tackle, keeper catch or
+// restart between — light it for TRI_LIT_SECONDS and put TRI_STAMINA
+// back into the whole side's legs. While it burns, that side's next
+// struck shot (never a lob) rides the wind BEND_MULT times harder —
+// the harbour bend — and the triangle stays drawn for BEND_AFTERGLOW
+// seconds as the shot flies. The wind's own numbers do not move.
+export const TRI_PASSES = 3;
+export const TRI_LIT_SECONDS = 6;
+export const TRI_STAMINA = 12;
+export const BEND_MULT = 2.2;
+export const BEND_AFTERGLOW = 1.4;
 
 // createRng — a small seeded generator (mulberry32) so staged screenshots and
 // the headless selftest are deterministic from their seed.

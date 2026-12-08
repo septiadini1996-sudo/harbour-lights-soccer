@@ -3,12 +3,13 @@
 
 import {
   PLAYER_SPEED, SPRINT_MULT, SPEED_FLOOR, STAMINA_SPRINT, STAMINA_PRESS,
-  STAMINA_RUN, STAMINA_RECOVER, TEAMS, clamp,
+  STAMINA_RUN, STAMINA_RECOVER, TEAMS, SHAPE_POINTS, PITCH_W, clamp,
 } from '../engine/config.js';
 
 export class Player {
   constructor(team, def) {
-    this.team = team;               // index into TEAMS
+    this.team = team;               // the side of the pitch: 0 home, 1 away
+    this.club = def.club ?? team;   // index into TEAMS — the club he plays for
     this.no = def.no;
     this.role = def.role;
     this.name = def.name;
@@ -75,7 +76,26 @@ export class Player {
   }
 }
 
-// makeSquads — both teams, fresh legs, in the shirts config.js deals them
-export function makeSquads() {
-  return TEAMS.map((t, i) => t.squad.map((def) => new Player(i, def)));
+// makeSquads — the two sides of a fixture, fresh legs, in the shirts
+// config.js deals their clubs. Every club fields the canonical shape;
+// the away side is the home shape mirrored, so the default fixture —
+// Kestrel Gold at home to Dockside Red — stands every man exactly
+// where the two-club game always stood him.
+const SHAPE_NOS = [1, 4, 5, 8, 9];
+const SHAPE_ROLES = ['GK', 'DF', 'DF', 'MID', 'FWD'];
+
+function squadFor(clubIdx, side) {
+  const club = TEAMS[clubIdx];
+  return SHAPE_NOS.map((no, i) => {
+    const [hx, hy] = SHAPE_POINTS[i];
+    const home = side === 0 ? [hx, hy] : [PITCH_W - hx, hy];
+    return new Player(side, {
+      no, role: SHAPE_ROLES[i], name: club.names[i], home, club: clubIdx,
+      captain: club.captainIdx === i, voss: club.vossIdx === i,
+    });
+  });
+}
+
+export function makeSquads(homeIdx = 0, awayIdx = 1) {
+  return [squadFor(homeIdx, 0), squadFor(awayIdx, 1)];
 }

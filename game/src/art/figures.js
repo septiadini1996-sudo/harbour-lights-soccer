@@ -149,12 +149,19 @@ export function drawPlayerFigure(ctx, sx, sy, s, opt) {
   ctx.restore();
 }
 
-// skinFor — every man his own skin: ten distinct tones dealt by name, so
-// no two footballers on the roof share a face's colour, and the menu's
-// portrait of a man matches the man on the pitch exactly
+// skinFor — every man his own skin: distinct tones dealt by club and
+// shirt number, so no two footballers on the roof share a face's
+// colour. Kestrel's and Dockside's ten are the tones the game was
+// born with; the six newer clubs are dealt from the same range.
 const SKIN_BY_MAN = {
   '0:1': '#c6885a', '0:4': '#f2cfa4', '0:5': '#a06a3c', '0:8': '#75502c', '0:9': '#e8b98d',
   '1:1': '#dcab7c', '1:4': '#5f3d21', '1:5': '#d19d66', '1:8': '#8a5a34', '1:9': '#b57a48',
+  '2:1': '#e6c39a', '2:4': '#8a5a34', '2:5': '#c6885a', '2:8': '#5f3d21', '2:9': '#f2cfa4',
+  '3:1': '#a06a3c', '3:4': '#dcab7c', '3:5': '#75502c', '3:8': '#e8b98d', '3:9': '#b57a48',
+  '4:1': '#6e4525', '4:4': '#d19d66', '4:5': '#f0d0a8', '4:8': '#96683e', '4:9': '#7c4f2a',
+  '5:1': '#cfa06e', '5:4': '#5a3a20', '5:5': '#e2b184', '5:8': '#a5713f', '5:9': '#8f6238',
+  '6:1': '#b57a48', '6:4': '#e8b98d', '6:5': '#6b4423', '6:8': '#d9a05f', '6:9': '#9c6b3d',
+  '7:1': '#f2cfa4', '7:4': '#7a4e2a', '7:5': '#c6885a', '7:8': '#dcab7c', '7:9': '#5f3d21',
 };
-export function skinFor(team, no) { return SKIN_BY_MAN[`${team}:${no}`] ?? '#c6885a'; }
+export function skinFor(club, no) { return SKIN_BY_MAN[`${club}:${no}`] ?? '#c6885a'; }
 export const HAIRS = ['#191410', '#2e1d10', '#4a3220', '#0f0f12', '#5d4a2a'];

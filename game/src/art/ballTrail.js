@@ -1,61 +1,77 @@
-// ballTrail.js — the arc a struck ball leaves behind it, rebuilt
-// from its own physics run backwards.
+// ballTrail.js — the golden triangle the passing chains draw on the
+// pitch while they burn. (The struck ball's own arc lives with the
+// pitch layer in pitch.js, which replays its physics backwards.)
 
-import { BALL_DRAG, BALL_GRAVITY } from '../engine/config.js';
+import { INK } from '../engine/config.js';
 import { project } from './project.js';
 
-// drawBallTrail — a struck ball in the air leaves a dotted arc behind it,
-// so a frozen frame still shows where the shot is going. The arc is rebuilt
-// from the ball's own physics run backwards (drag and gravity undone step
-// by step, the wind's bend politely ignored), which means it works in a
-// staged, frozen frame exactly as it does in live play — no history needed.
-export function drawBallTrail(ctx, ball) {
-  if (ball.owner || ball.z <= 0.04) return;
-  if (ball.strikeKind !== 'shot' && ball.strikeKind !== 'lob') return;
-  const h = 1 / 45;
-  const dragInv = Math.exp(BALL_DRAG * h);
-  let { x, y, z, vx, vy, vz } = ball;
-  const pts = [];
-  for (let i = 0; i < 12; i++) {
-    const px = x - vx * h, py = y - vy * h, pz = z - vz * h;
-    if (pz < -0.02) break;
-    if (ball.flightStart && (px - ball.flightStart.x) * vx + (py - ball.flightStart.y) * vy < -4) break;
-    pts.push([px, py, Math.max(0, pz)]);
-    x = px; y = py; z = Math.max(0, pz);
-    vx *= dragInv; vy *= dragInv; vz += BALL_GRAVITY * h;
-  }
-  const scr = [];
-  for (let i = pts.length - 1; i >= 0; i--) {   // oldest first, newest last
-    const [px, py, pz] = pts[i];
-    const pr = project(px, py);
-    scr.push([pr.x, pr.y - pz * 8.4 * pr.s - 3, 1 - i / Math.max(1, pts.length)]);
-  }
-  // v1.11: under the dots the strike now drags a ribbon of light in the
-  // striker's colours. The R1 evidence: at the judge's size our dotted
-  // trail read as nothing — the strike itself was invisible in the
-  // frame that exists to show it — while the frames ranked around us
-  // carry one glowing arc the eye cannot miss. The ribbon follows the
-  // same backwards-physics points, so it is the ball's true path, only
-  // lit. Render only; no number of the game moves.
-  if (scr.length > 1) {
-    const gold = !ball.lastTouch || ball.lastTouch.team === 0;
+// drawGoldenTriangles — v1.16: the passing chain, drawn on the pitch
+// while it is built and while it burns: numbered gold nodes at the
+// struck points, dashed gold lines between them, the carrier as the
+// moving next point; when the third pass lands the triangle closes,
+// fills with light and names what it bought. Read entirely off the
+// match's own triangle state.
+export function drawGoldenTriangles(ctx, match) {
+  if (!match.tri) return;
+  for (let t = 0; t < 2; t++) {
+    const tri = match.tri[t];
+    let pts = null, lit = false;
+    if (tri.verts && (tri.lit > 0 || tri.afterglow > 0)) {
+      pts = tri.verts;
+      lit = true;
+    } else if (tri.points.length >= 1) {
+      pts = [...tri.points];
+      const o = match.ball.owner;
+      if (o && o.team === t && !o.isKeeper) pts.push({ x: o.x, y: o.y });
+      if (pts.length < 2) pts = null;
+    }
+    if (!pts) continue;
+    const scr = pts.map((p) => project(p.x, p.y));
     ctx.save();
-    ctx.strokeStyle = gold ? 'rgba(242,178,52,0.55)' : 'rgba(194,62,42,0.55)';
-    ctx.lineWidth = 4.4;
-    ctx.lineCap = 'round';
-    ctx.lineJoin = 'round';
-    ctx.shadowColor = gold ? 'rgba(242,178,52,0.85)' : 'rgba(194,62,42,0.85)';
-    ctx.shadowBlur = 9;
+    if (lit) {
+      ctx.beginPath();
+      ctx.moveTo(scr[0].x, scr[0].y + 2);
+      for (let i = 1; i < scr.length; i++) ctx.lineTo(scr[i].x, scr[i].y + 2);
+      ctx.closePath();
+      ctx.fillStyle = 'rgba(242,178,52,0.10)';
+      ctx.fill();
+    }
+    ctx.strokeStyle = lit ? 'rgba(242,178,52,0.95)' : 'rgba(242,178,52,0.55)';
+    ctx.lineWidth = lit ? 2.4 : 1.8;
+    ctx.setLineDash([7, 5]);
     ctx.beginPath();
-    ctx.moveTo(scr[0][0], scr[0][1]);
-    for (let i = 1; i < scr.length; i++) ctx.lineTo(scr[i][0], scr[i][1]);
+    ctx.moveTo(scr[0].x, scr[0].y + 2);
+    for (let i = 1; i < scr.length; i++) ctx.lineTo(scr[i].x, scr[i].y + 2);
+    if (lit) ctx.closePath();
     ctx.stroke();
+    ctx.setLineDash([]);
+    // the numbered nodes: where each pass of the chain was struck from
+    scr.forEach((p, i) => {
+      ctx.beginPath(); ctx.arc(p.x, p.y + 2, 10, 0, Math.PI * 2);
+      ctx.fillStyle = INK.gold; ctx.fill();
+      ctx.strokeStyle = INK.tealDeep; ctx.lineWidth = 1.6; ctx.stroke();
+      ctx.fillStyle = INK.tealDeep;
+      ctx.font = '700 11px Georgia, serif';
+      ctx.textAlign = 'center';
+      ctx.fillText(`${i + 1}`, p.x, p.y + 6);
+    });
+    if (lit) {
+      // the chip at the triangle's heart, saying what the light buys
+      const cx = scr.reduce((s, p) => s + p.x, 0) / scr.length;
+      const cy = scr.reduce((s, p) => s + p.y, 0) / scr.length;
+      const label = '3-PASS TRIANGLE — BEND READY';
+      ctx.font = '700 12px Georgia, serif';
+      const cw = ctx.measureText(label).width + 18;
+      const cx0 = Math.max(8, Math.min(1280 - cw - 8, cx - cw / 2));
+      const cy0 = Math.max(150, cy - 44);
+      ctx.fillStyle = 'rgba(4,9,18,0.88)';
+      ctx.beginPath(); ctx.roundRect(cx0, cy0, cw, 19, 6); ctx.fill();
+      ctx.fillStyle = INK.gold;
+      ctx.fillRect(cx0 + 6, cy0 + 5, 3, 9);
+      ctx.fillStyle = INK.cream;
+      ctx.textAlign = 'center';
+      ctx.fillText(label, cx0 + cw / 2 + 4, cy0 + 14);
+    }
     ctx.restore();
-  }
-  for (const [sx, sy, recency] of scr) {
-    ctx.fillStyle = `rgba(247,242,223,${(0.07 + 0.30 * recency).toFixed(3)})`;
-    ctx.beginPath();
-    ctx.arc(sx, sy, 1.4 + 2.5 * recency, 0, Math.PI * 2);
-    ctx.fill();
   }
 }

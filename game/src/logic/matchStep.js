@@ -43,8 +43,9 @@ import {
     m.ball.update(dt, m.wind);
     if (m.ball.owner) tacklesAgainst(m, dt);
     else afterBall(m, dt);
-    if (!m.ball.owner && m.ball.z > 0 && (m.ball.strikeKind === 'shot' || m.ball.strikeKind === 'lob')) {
-      m.peakByKind[m.ball.strikeKind] = Math.max(m.peakByKind[m.ball.strikeKind], m.ball.flightPeakZ);
+    if (!m.ball.owner && m.ball.z > 0 && (m.ball.strikeKind === 'shot' || m.ball.strikeKind === 'lob' || m.ball.strikeKind === 'bend')) {
+      const pk = m.ball.strikeKind === 'lob' ? 'lob' : 'shot';
+      m.peakByKind[pk] = Math.max(m.peakByKind[pk], m.ball.flightPeakZ);
     }
 
     for (let t = 0; t < 2; t++) {
@@ -54,6 +55,13 @@ import {
         if (p.stumbleT > 0) p.stumbleT -= dt;
       }
       if (m.ball.owner && m.ball.owner.team === t) m.stats[t].possT += dt;
+      // the golden triangle burns down, and its afterglow with it
+      const tri = m.tri[t];
+      if (tri.lit > 0) tri.lit -= dt;
+      if (tri.afterglow > 0) {
+        tri.afterglow -= dt;
+        if (tri.afterglow <= 0 && tri.lit <= 0) tri.verts = null;
+      }
     }
 
     // the running-on-empty card: once a half, when the played side is spent
@@ -130,11 +138,12 @@ import {
       // has struck it, a ball she has just thrown is not hers to catch
       const herOwnThrow = ball.lastTouch === keeper && ball.strikeKind === 'punt';
       if (!herOwnThrow && dKeep < 3.1 && ball.z < KEEPER_REACH_Z && (ball.speed() > 2 || dKeep < 1.6)) {
-        const wasShot = (ball.strikeKind === 'shot' || ball.strikeKind === 'lob') && ball.lastTouch && ball.lastTouch.team !== t;
+        const wasShot = (ball.strikeKind === 'shot' || ball.strikeKind === 'lob' || ball.strikeKind === 'bend') && ball.lastTouch && ball.lastTouch.team !== t;
         ball.owner = keeper;
         ball.intended = null;
         keeper.holdBallT = 0.9;
         keeper.state = 'hold';
+        m.resetTriangles();   // a gather restarts everything: no chain survives her hands
         if (wasShot) {
           m.stats[t].saves++;
           if (keeper.voss) {
@@ -165,8 +174,22 @@ import {
         }
       }
       if (taker) {
-        if (ball.intended === taker && ball.lastTouch && ball.lastTouch.team === taker.team) {
+        // the golden triangle's bookkeeping, read off the touch itself:
+        // a pass that lands with the man it was aimed at extends his
+        // side's chain (a keeper's punt starts a new count, it does not
+        // extend one); a pass cut out, or a loose ball gathered by
+        // either side, ends the chain it belonged to
+        const passer = ball.lastTouch, kind = ball.strikeKind;
+        const completed = ball.intended === taker && passer && passer.team === taker.team;
+        if (completed) {
           m.stats[taker.team].passDone++;
+          if ((kind === 'pass' || kind === 'through') && !passer.isKeeper) {
+            m.notePassCompleted(taker.team, ball.flightStart ?? { x: passer.x, y: passer.y }, passer);
+          } else {
+            m.resetTriangle(taker.team);
+          }
+        } else if (passer) {
+          m.resetTriangle(passer.team);
         }
         ball.owner = taker;
         ball.intended = null;
@@ -197,6 +220,7 @@ import {
       if (m.rng() < TACKLE_CHANCE) {
         m.ball.owner = foe;
         m.ball.intended = null;
+        m.resetTriangle(carrier.team);   // a tackle lands: the carrier's chain dies with the ball
         if (m.humanTeam === foe.team) m.activePlayer = foe;
         carrier.stumbleT = 0.5;
       } else {
@@ -228,6 +252,7 @@ import {
         ball.x = keeper.x; ball.y = keeper.y;
         ball.vx = 0; ball.vy = 0; ball.z = 0;
         ball.owner = keeper; keeper.holdBallT = 0.7; keeper.state = 'hold';
+        m.resetTriangles();
         return;
       }
     }
@@ -240,6 +265,7 @@ import {
         ball.vx = 0; ball.vy = 0;
         taker.x = ball.x; taker.y = ball.y;
         ball.owner = taker;
+        m.resetTriangles();   // a throw-in is a restart: both chains start over
         if (m.humanTeam === other) m.activePlayer = taker;
       }
     }
@@ -273,7 +299,8 @@ import {
     m.phase = 'goal';
     m.phaseT = 2.6;
     ball.vx *= 0.1; ball.vy *= 0.1;
-    m.raiseCallout('GOAL!', `No.${scorer.no} ${scorer.name} — ${scoringTeam === 0 ? 'KESTREL GOLD' : 'DOCKSIDE RED'}`, 2.5, true);
+    m.resetTriangles();
+    m.raiseCallout('GOAL!', `No.${scorer.no} ${scorer.name} — ${m.clubName(scoringTeam)}`, 2.5, true);
     m.audio?.whistle(1);
     m.audio?.swell();
     if (m.fxGoal) m.fxGoal(scoringTeam === 0 ? 1 : 0);

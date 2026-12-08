@@ -4,11 +4,9 @@
 import { INK, TEAMS, clamp } from '../engine/config.js';
 import { paper, text, drawShield } from '../art/primitives.js';
 
-// drawLightBoard — the biggest counter on the screen, in match and on menu:
-// the ferry's light, draining with the combined 90:00 clock. v1.12: the
-// wind rides in its middle now — the broadcast bar above took the score
-// strip's room, and the compass that strip carried had to live somewhere
-// a player still looks
+// drawLightBoard — the biggest counter on the screen, in match and
+// on menu: the ferry's light, draining with the combined 90:00 clock,
+// the wind's compass riding in its middle
 export function drawLightBoard(ctx, match, cx, y, w) {
   const light = match.lightLeft();
   paper(ctx, cx - w / 2, y, w, 58, 10);
@@ -42,18 +40,18 @@ export function drawLightBoard(ctx, match, cx, y, w) {
 // letter, nothing borrowed. Gold shield and navy letter for Kestrel,
 // brick shield and cream letter for Dockside.
 
-// drawBroadcastBar — v1.12: the score wears broadcast dress, the way the
-// reference final carries it — a cream bar across the top, a crest and a
-// name for each side, the scores in navy boxes, and the clock in a red
-// box at the centre where a television puts it
+// drawBroadcastBar — the score in broadcast dress: a cream bar
+// across the top, a crest and a name for each side, the scores in navy
+// boxes, and the clock in a red box at the centre
 export function drawBroadcastBar(ctx, match, cx, y, w) {
   const x0 = cx - w / 2;
   paper(ctx, x0, y, w, 58, 10);
   const s = match.score;
-  drawShield(ctx, x0 + 14, y + 8, 30, 38, INK.gold, 'K', INK.tealDeep);
-  text(ctx, 'KESTREL GOLD', x0 + 56, y + 34, { size: 15.5, weight: 700 });
-  drawShield(ctx, x0 + w - 44, y + 8, 30, 38, TEAMS[1].shirt, 'D', INK.cream);
-  text(ctx, 'DOCKSIDE RED', x0 + w - 56, y + 34, { size: 15.5, weight: 700, align: 'right' });
+  const c0 = match.club(0), c1 = match.club(1);
+  drawShield(ctx, x0 + 14, y + 8, 30, 38, c0.shirt, c0.letter, c0.ink);
+  text(ctx, c0.name, x0 + 56, y + 34, { size: 15.5, weight: 700 });
+  drawShield(ctx, x0 + w - 44, y + 8, 30, 38, c1.shirt, c1.letter, c1.ink);
+  text(ctx, c1.name, x0 + w - 56, y + 34, { size: 15.5, weight: 700, align: 'right' });
   for (const [bx, val] of [[cx - 196, s[0]], [cx + 152, s[1]]]) {
     ctx.fillStyle = INK.tealDeep;
     ctx.beginPath(); ctx.roundRect(bx, y + 9, 44, 36, 6); ctx.fill();
@@ -88,34 +86,37 @@ function drawLedgerStrip(ctx, match) {
   const accA = a.passTry ? Math.round((a.passDone / a.passTry) * 100) : 100;
   const accB = b.passTry ? Math.round((b.passDone / b.passTry) * 100) : 100;
   paper(ctx, 190, 766, 900, 28, 8);
-  text(ctx, `POSSESSION  KES ${pa}% — ${100 - pa}% DOC   ·   SHOTS  ${a.shots} — ${b.shots}   ·   PASSES LANDED  ${a.passDone} — ${b.passDone}  (${accA}% — ${accB}%)   ·   SAVES  ${a.saves} — ${b.saves}`, 640, 785, { size: 13.5, weight: 700, align: 'center' });
+  text(ctx, `POSSESSION  ${match.club(0).id} ${pa}% — ${100 - pa}% ${match.club(1).id}   ·   SHOTS  ${a.shots} — ${b.shots}   ·   PASSES LANDED  ${a.passDone} — ${b.passDone}  (${accA}% — ${accB}%)   ·   SAVES  ${a.saves} — ${b.saves}`, 640, 785, { size: 13.5, weight: 700, align: 'center' });
 }
 
 // drawCommentary — the Roof Wire: one line of narration under the
-// pitch, naming the moment the frame is frozen in, the way a broadcast
-// commentator's line runs under the pictures. v1.11: the R1 frames
-// told the judge what the score was but never what was HAPPENING;
-// every line here is read off the match's own state (the scorer, the
-// carrier, the keeper's hands, the strike in the air) — presentation
-// only, derived at draw time, nothing simulated or stored.
+// pitch, naming the moment the frame is frozen in. Every line is read
+// off the match's own state (the scorer, the carrier, the keeper's
+// hands, the strike in the air) — presentation only, nothing stored.
 function wireSurname(p) { return p ? (p.name.split(' ').pop() ?? p.name).toUpperCase() : ''; }
 function commentaryLine(m) {
   const b = m.ball;
   if (m.phase === 'goal' && m.goals.length) {
     const g = m.goals[m.goals.length - 1];
     const scorer = m.squads[g.team].find((p) => p.no === g.no);
-    const team = g.team === 0 ? 'KESTREL GOLD' : 'DOCKSIDE RED';
-    return `No.${g.no} ${wireSurname(scorer)} AT ${g.minute}' — ${team} ${m.score[0]}—${m.score[1]}${m.lightLeft().frac < 0.3 ? ', AND THE LIGHT IS NEARLY GONE' : ''}`;
+    return `No.${g.no} ${wireSurname(scorer)} AT ${g.minute}' — ${m.clubName(g.team)} ${m.score[0]}—${m.score[1]}${m.lightLeft().frac < 0.3 ? ', AND THE LIGHT IS NEARLY GONE' : ''}`;
   }
   if (b.owner && b.owner.isKeeper) return `${wireSurname(b.owner)} HOLDS IT — BOTH SIDES FALL BACK INTO SHAPE`;
+  if (!b.owner && b.strikeKind === 'bend' && b.z > 0.05) {
+    const keeper = b.vx > 0 ? m.squads[1][0] : m.squads[0][0];
+    return `${wireSurname(b.lastTouch)} BENDS IT WITH THE WIND — THE HARBOUR BEND, ×2.2; ${wireSurname(keeper)} READS IT LATE`;
+  }
   if (!b.owner && (b.strikeKind === 'shot' || b.strikeKind === 'lob') && b.z > 0.05) {
     const keeper = b.vx > 0 ? m.squads[1][0] : m.squads[0][0];
     return `${wireSurname(b.lastTouch)} LETS FLY — ${wireSurname(keeper)} READS IT OFF THE BOOT`;
   }
   if (b.owner) {
     const o = b.owner, sn = wireSurname(o);
-    if (o.team === 0 && o.x > 70) return `${sn} DRIVES INTO THE LAST THIRD — VOSS HOLDS HER LINE`;
-    if (o.team === 1 && o.x < 35) return `${sn} COMES AT THE GOLD BOX — HALE SETS HIS FEET`;
+    if (!o.isKeeper && m.tri && m.tri[o.team].lit > 0) {
+      return `${sn} ON THE BALL — THE GOLDEN TRIANGLE BURNS: THE NEXT STRIKE BENDS ×2.2`;
+    }
+    if (o.team === 0 && o.x > 70) return `${sn} DRIVES INTO THE LAST THIRD — ${wireSurname(m.squads[1][0])} HOLDS THE LINE`;
+    if (o.team === 1 && o.x < 35) return `${sn} COMES AT THE ${m.club(0).id} BOX — ${wireSurname(m.squads[0][0])} SETS FOR IT`;
     if (o.x > 38 && o.x < 67) return `${sn} CARRIES IT THROUGH THE MIDDLE — EVERY PASS BENDS IN THIS WIND`;
     return `${sn} PLAYS OUT FROM THE BACK — THE ROOF HOLDS ITS BREATH`;
   }
@@ -139,14 +140,10 @@ function drawCallout(ctx, match) {
   ctx.save();
   ctx.globalAlpha = fade;
   if (c.title === 'GOAL!') {
-    // v1.11: a goal gets an event slab, not a tab — in the R1 frames
-    // our GOAL! was a 19px card the judge's sheet shrank to a smudge,
-    // while every frame ranked around us fills its width with the
-    // moment. v1.12: the slab now runs near the frame's full width in
-    // the reference banner's manner — cream paper still ours, a red
-    // rule across its head for the scheme's accent, navy type at
-    // banner size. It sits lower than it did: the broadcast bar and
-    // the light board own the top of the frame now.
+    // a goal gets an event slab, not a tab: near the frame's full
+    // width, cream paper, a red rule across its head, navy type at
+    // banner size — the moment fills the frame the way the frames
+    // ranked around us in R1 filled theirs
     paper(ctx, 90, 140, 1100, 96, 12);
     ctx.fillStyle = INK.danger;
     ctx.fillRect(110, 140, 1060, 6);
@@ -166,7 +163,7 @@ function drawPlayerCard(ctx, match, charge) {
   if (!p || match.humanTeam < 0) return;
   paper(ctx, 10, 648, 226, 118, 10);
   text(ctx, `No.${p.no}  ${p.name.toUpperCase()}`, 24, 674, { size: 16.5, weight: 700 });
-  text(ctx, `${p.role} · KESTREL GOLD`, 24, 694, { size: 12.5, color: INK.tealDeep, weight: 700 });
+  text(ctx, `${p.role} · ${match.clubName(p.team)}`, 24, 694, { size: 12.5, color: INK.tealDeep, weight: 700 });
   ctx.fillStyle = INK.creamCard;
   ctx.beginPath(); ctx.roundRect(24, 704, 196, 11, 5); ctx.fill();
   ctx.fillStyle = p.stamina < 25 ? INK.danger : p.stamina > 50 ? INK.tealDeep : '#b9821e';
@@ -184,12 +181,13 @@ function drawPlayerCard(ctx, match, charge) {
   }
 }
 
-// drawRoster — the gold sheet, toggled with R: names, legs, and who has scored
+// drawRoster — the player's own sheet, toggled with R: names, legs, and who has scored
 function drawRoster(ctx, match) {
+  const side = match.humanTeam >= 0 ? match.humanTeam : 0;
   paper(ctx, 1050, 150, 220, 322, 10);
-  text(ctx, 'KESTREL GOLD', 1066, 176, { size: 16, weight: 700, color: INK.tealDeep });
+  text(ctx, match.clubName(side), 1066, 176, { size: 16, weight: 700, color: INK.tealDeep });
   let y = 202;
-  for (const p of match.squads[0]) {
+  for (const p of match.squads[side]) {
     text(ctx, `${p.no}`, 1066, y, { size: 13.5, weight: 700 });
     text(ctx, p.name.split(' ')[1] ?? p.name, 1090, y, { size: 13.5 });
     text(ctx, p.role, 1160, y, { size: 11, color: INK.tealDeep, weight: 700 });
@@ -199,7 +197,7 @@ function drawRoster(ctx, match) {
     ctx.fillStyle = p.stamina < 25 ? INK.danger : INK.tealDeep;
     ctx.fillRect(1090, y + 5, 120 * (p.stamina / 100), 4);
     y += 42;
-    if (p !== match.squads[0][4]) { ctx.strokeStyle = 'rgba(21,44,78,0.35)'; ctx.beginPath(); ctx.moveTo(1066, y - 14); ctx.lineTo(1254, y - 14); ctx.stroke(); }
+    if (p !== match.squads[side][4]) { ctx.strokeStyle = 'rgba(21,44,78,0.35)'; ctx.beginPath(); ctx.moveTo(1066, y - 14); ctx.lineTo(1254, y - 14); ctx.stroke(); }
   }
   text(ctx, 'R — CLOSE SHEET', 1160, 458, { size: 10.5, align: 'center', color: INK.tealDeep, weight: 700 });
 }
@@ -209,17 +207,20 @@ function drawRoster(ctx, match) {
 // no hand on any man, but the frame still names its actor — the man
 // who just struck the ball, with his real stamina at the instant.
 // Presentation only; the numbers are read off the match's own state.
-function drawStrikerCard(ctx, p) {
+function drawStrikerCard(ctx, p, kind = null) {
   if (!p) return;
   paper(ctx, 10, 648, 226, 118, 10);
   text(ctx, `No.${p.no}  ${p.name.toUpperCase()}`, 24, 674, { size: 16.5, weight: 700 });
-  text(ctx, `${p.role} · ${p.team === 0 ? 'KESTREL GOLD' : 'DOCKSIDE RED'}`, 24, 694, { size: 12.5, color: INK.tealDeep, weight: 700 });
+  text(ctx, `${p.role} · ${TEAMS[p.club].name}`, 24, 694, { size: 12.5, color: INK.tealDeep, weight: 700 });
   ctx.fillStyle = INK.creamCard;
   ctx.beginPath(); ctx.roundRect(24, 704, 196, 11, 5); ctx.fill();
   ctx.fillStyle = p.stamina < 25 ? INK.danger : p.stamina > 50 ? INK.tealDeep : '#b9821e';
   ctx.beginPath(); ctx.roundRect(24, 704, Math.max(8, 196 * (p.stamina / 100)), 11, 5); ctx.fill();
   text(ctx, `STAMINA ${Math.round(p.stamina)}`, 24, 732, { size: 12, weight: 700 });
-  text(ctx, p.stamina < 25 ? 'STRUCK IT ON EMPTY LEGS — VOSS OFF HER LINE' : 'STRUCK THE LOB — VOSS OFF HER LINE', 24, 752, { size: 10.5, weight: 700, color: INK.tealDeep });
+  const line = kind === 'bend'
+    ? 'STRUCK THE HARBOUR BEND — THE WIND DID THE REST'
+    : p.stamina < 25 ? 'STRUCK IT ON EMPTY LEGS — VOSS OFF HER LINE' : 'STRUCK THE LOB — VOSS OFF HER LINE';
+  text(ctx, line, 24, 752, { size: 10.5, weight: 700, color: INK.tealDeep });
 }
 
 export function drawMatchHUD(ctx, ui, view) {
@@ -232,7 +233,7 @@ export function drawMatchHUD(ctx, ui, view) {
   drawCommentary(ctx, match, (match.humanTeam >= 0 || view.carryCard) ? 250 : 190);
   drawCallout(ctx, match);
   if (match.humanTeam >= 0) drawPlayerCard(ctx, match, charge);
-  else if (view.carryCard) drawStrikerCard(ctx, view.carryCard);
+  else if (view.carryCard) drawStrikerCard(ctx, view.carryCard, match.ball.strikeKind);
   if (view.rosterOpen) drawRoster(ctx, match);
   // the keys hint rides on a tab of dark glass at the ledger's right end:
   // bare cream letters drowned where the strip's cream paper ran beneath

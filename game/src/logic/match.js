@@ -6,20 +6,32 @@
 import { Ball } from './ball.js';
 import { HarbourWind } from '../engine/wind.js';
 import { makeSquads } from './players.js';
+import { updateMatch, idleWorld, afterBall, tacklesAgainst, checkLines, onGoal } from './matchStep.js';
 import { strikePass, strikeShot, choosePass, nearestOf } from './ai.js';
 import {
-  HALF_SECONDS, GOAL_Y, PITCH_W, TACTICS,
+  HALF_SECONDS, GOAL_Y, PITCH_W, TACTICS, TEAMS,
+  TRI_PASSES, TRI_LIT_SECONDS, TRI_STAMINA, BEND_MULT,
   createRng, clamp, dist,
 } from '../engine/config.js';
-import { updateMatch, idleWorld, afterBall, tacklesAgainst, checkLines, onGoal } from './matchStep.js';
 
 function emptyStats() {
   return { passTry: 0, passDone: 0, passDist: 0, shots: 0, saves: 0, possT: 0 };
 }
 
+// one side's golden-triangle state: the distinct men who have struck
+// a pass in the chain so far and the points they struck from, the
+// seconds the lit triangle still burns, the three points it is drawn
+// through, and the afterglow that keeps it on the pitch while the
+// harbour-bend strike it bought flies
+function freshTriangle() {
+  return { chain: 0, points: [], passers: [], lit: 0, verts: null, afterglow: 0, litCount: 0 };
+}
+
 export class Match {
-  // humanTeam: 0 for a played match, -1 for a demo (both sides AI)
-  constructor({ seed = 1, windBand = 'breezy', humanTeam = 0, audio = null } = {}) {
+  // humanTeam: the side a person plays (0 or 1), -1 for a demo (both
+  // sides AI). home/away: the clubs of the fixture, by TEAMS index —
+  // the default is the exhibition the game was born with.
+  constructor({ seed = 1, windBand = 'breezy', humanTeam = 0, audio = null, home = 0, away = 1 } = {}) {
     this.seed = seed;
     this.rng = createRng(seed * 104729 + 5);
     this.wind = new HarbourWind(windBand, seed);
@@ -27,7 +39,11 @@ export class Match {
     this.audio = audio;
     this.fxGoal = null;             // main wires the crowd eruption in here
     this.ball = new Ball();
-    this.squads = makeSquads();
+    this.clubs = [home, away];
+    this.squads = makeSquads(home, away);
+    this.tri = [freshTriangle(), freshTriangle()];
+    this.bendShots = 0;             // harbour-bend strikes this match
+    this.cupTiles = null;           // main/staging: the cup run's rounds, for the ledger
     this.tactic = [null, null];     // the TACTICS entry each side is running
     this.stats = [emptyStats(), emptyStats()];
     this.goals = [];                // {minute, no, name, team}
@@ -50,11 +66,56 @@ export class Match {
     this.activePlayer = this.squads[0][3];
     this.humanIntent = null;
     this.kickoff(0);
+    // a player holding the away side starts with their hands on their
+    // own midfielder, not the home side's
+    if (this.humanTeam === 1) this.activePlayer = this.squads[1][3];
+  }
+
+  club(side) { return TEAMS[this.clubs[side]]; }
+  clubName(side) { return TEAMS[this.clubs[side]].name; }
+
+  // ---- the golden triangle -------------------------------------------
+  // a chain dies the moment the other side touches the ball, a tackle
+  // lands, a keeper gathers, or play restarts — the hooks live in
+  // matchStep.js, where those moments happen
+  resetTriangle(team) {
+    const t = this.tri[team];
+    t.chain = 0;
+    t.points = [];
+    t.passers = [];
+  }
+
+  resetTriangles() { this.resetTriangle(0); this.resetTriangle(1); }
+
+  // notePassCompleted — one more link: the pass landed with the man
+  // it was aimed at. A triangle has three points, so the chain counts
+  // DISTINCT passers: a one-two between the same two men is a wall
+  // pass, not a triangle — the third point has to be a third man.
+  notePassCompleted(team, from, passer) {
+    const t = this.tri[team];
+    if (passer && !t.passers.includes(passer)) {
+      t.passers.push(passer);
+      t.chain = t.passers.length;
+      t.points.push({ x: from.x, y: from.y });
+      if (t.points.length > TRI_PASSES) t.points.shift();
+    }
+    if (t.chain >= TRI_PASSES && t.lit <= 0) {
+      t.lit = TRI_LIT_SECONDS;
+      t.verts = [...t.points];
+      t.points = [];
+      t.passers = [];
+      t.chain = 0;
+      t.litCount++;
+      for (const p of this.squads[team]) p.stamina = clamp(p.stamina + TRI_STAMINA, 0, 100);
+      this.raiseCallout('GOLDEN TRIANGLE',
+        `${this.clubName(team)} — THREE PASSES CHAINED: THE NEXT STRIKE BENDS ×${BEND_MULT}`, 2.5, true);
+    }
   }
 
   // kickoff — everyone home, the ball given to the kicking side's midfielder
   kickoff(team) {
     for (const squad of this.squads) for (const p of squad) { p.resetToHome(); p.diveT = 0; p.sense = []; }
+    this.resetTriangles();
     this.ball.reset();
     const taker = this.squads[team][3];
     taker.x = PITCH_W / 2 - (team === 0 ? 2 : -2);
@@ -150,7 +211,7 @@ export class Match {
       p.face = Math.atan2(it.my, it.mx);
     } else {
       p.state = 'idle';
-      if (hasBall) p.face = Math.atan2((this.squads[1][0].y) - p.y, (p.team === 0 ? PITCH_W : 0) - p.x);
+      if (hasBall) p.face = Math.atan2((this.squads[1 - p.team][0].y) - p.y, (p.team === 0 ? PITCH_W : 0) - p.x);
     }
     if (it.pressHold && ball.owner && ball.owner.team !== p.team && !ball.owner.isKeeper) {
       const mate = nearestOf(this.squads[p.team].filter((m) => m !== p), ball.owner.x, ball.owner.y, true);

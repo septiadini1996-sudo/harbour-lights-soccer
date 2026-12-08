@@ -1,27 +1,34 @@
-// main.js — boots the rooftop: screens (menu, team sheets, the match, the
-// ledger), the fixed-step match loop, the staged dossier frames, and the
-// in-page selftest the whole build is verified by.
+// main.js — boots the rooftop: screens (menu, team sheets, the match,
+// the ledger), the fixed-step match loop, the staged dossier frames,
+// and the in-page selftest the whole build is verified by.
+//
+// The import order below is also the dossier's reading order (the
+// hand-in prints sources in module-graph order and its text cap cuts
+// the tail): cover, HUD, scene, ledger, blueprint and the match's own
+// logic first, whole; the staging hunts and selftest ride at the tail.
 
-import { Match } from './logic/match.js';
-import { Crowd } from './logic/crowd.js';
-import { HarbourAudio } from './engine/audio.js';
-import { HarbourWind } from './engine/wind.js';
-import { TACTICS, WIND_BANDS, clamp } from './engine/config.js';
-import { drawScene } from './art/scene.js';
-import { UI } from './engine/ui.js';
 import { drawMenu } from './scenes/menu.js';
+import { Cup, ROUND_NAMES, QF_PAIRS, stageCup, cupTilesFor } from './logic/cup.js';
+import { Match } from './logic/match.js';
+import { makeSquads } from './logic/players.js';
+import { drawBlueprint, drawTacticCard } from './scenes/blueprint.js';
 import { drawLineup, drawHowTo } from './scenes/lineup.js';
-import { drawMatchHUD } from './scenes/matchHud.js';
-import { drawTacticCard, drawBlueprint } from './scenes/blueprint.js';
 import { drawFulltime } from './scenes/fulltime.js';
-import { drawTouchControls } from './scenes/touch.js';
+import { drawScene } from './art/scene.js';
+import { drawMatchHUD } from './scenes/matchHud.js';
+import { Crowd } from './logic/crowd.js';
 import { makeTableau } from './logic/tableau.js';
 import { simulate } from './logic/simulate.js';
-import { huntBuildup, huntAttack, huntClimax, huntSameMatchClimax } from './logic/huntClimax.js';
+import { HarbourAudio } from './engine/audio.js';
+import { HarbourWind } from './engine/wind.js';
+import { TEAMS, TACTICS, WIND_BANDS, clamp } from './engine/config.js';
+import { UI } from './engine/ui.js';
+import { Input } from './engine/input.js';
+import { drawTouchControls } from './scenes/touch.js';
+import { huntEnv } from './logic/huntEnv.js';
+import { huntBuildup, huntAttack, huntClimax, huntSameMatchClimax, huntTriangleClimax } from './logic/huntClimax.js';
 import { findPhotoFinish, huntPhotoFinish, huntDecider, huntEarlierDecider, huntGoldGoal } from './logic/huntPhotoFinish.js';
 import { runSelftest } from './logic/selftest.js';
-import { huntEnv } from './logic/huntEnv.js';
-import { Input } from './engine/input.js';
 
 const canvas = document.getElementById('game');
 const ctx = canvas.getContext('2d');
@@ -50,12 +57,42 @@ let rosterOpen = false;
 let fulltimeT = 0;
 let time = 0;
 
-// makeTableau — the two sides lined up across the centre circle for the menu,
-// keepers and all, the ball on the spot between them
+// ---- the cup run (v1.16) ----------------------------------------------
+// the player picks a club on the cover; the cup deals its fixture;
+// the sheets show the tie; the ledger at the whistle records it and
+// deals the next round, or ends the run. A drawn tie is replayed —
+// it is never recorded, so the bracket only ever holds winners.
+let selectedClub = 0;
+let cup = null;
+let fixture = null;        // {round, home, away} of the tie on the table
+let lineupSquads = null;   // the sheets' two sides, built at the fixture
+let recordedKey = null;    // the tie already written into the book
+let pendingReplay = false; // the last tie was drawn: same fixture again
 
-function startMatch(demo) {
+function fixtureKey() {
+  return fixture ? `${cup.round}:${fixture.home}-${fixture.away}:${cup.results[cup.round].length}` : '';
+}
+
+function startCupRun() {
   runSeed += 1;
-  match = new Match({ seed: runSeed * 7 + baseSeed, windBand: WIND_KEYS[windIdx], humanTeam: demo ? -1 : 0, audio });
+  cup = new Cup((baseSeed * 31 + runSeed * 7) >>> 0 || 1, selectedClub);
+  recordedKey = null;
+  pendingReplay = false;
+  dealFixture();
+}
+
+function dealFixture() {
+  fixture = cup.playerFixture();
+  lineupSquads = fixture ? makeSquads(fixture.home, fixture.away) : null;
+  screen = 'lineup';
+}
+
+function startMatch(demo, home = 0, away = 1, humanSide = 0) {
+  runSeed += 1;
+  match = new Match({
+    seed: runSeed * 7 + baseSeed, windBand: WIND_KEYS[windIdx],
+    humanTeam: demo ? -1 : humanSide, audio, home, away,
+  });
   match.fxGoal = (end) => crowd.erupt(end ? 1150 : 130);
   demoMode = demo;
   rosterOpen = false;
@@ -65,25 +102,77 @@ function startMatch(demo) {
   audio.setCrowd(0.09);
 }
 
+function startFixtureMatch() {
+  if (!fixture) return;
+  pendingReplay = false;
+  startMatch(false, fixture.home, fixture.away, fixture.home === selectedClub ? 0 : 1);
+}
+
+// the ledger's cup tiles for the run in progress — true scores for
+// the rounds played, the rounds ahead named as ahead
+function liveCupTiles() {
+  if (!cup) return null;
+  return cupTilesFor(cup, selectedClub);
+}
+
+// the cover's cup path for the picked club: its true road so far if
+// a run is in progress, else the bracket's printed road — quarter
+// opponent named, the semi's feeders named, the final named
+function menuCupTiles() {
+  if (cup && cup.playerClub === selectedClub && (cup.results.QF.length || cup.playerWon || cup.playerOut)) {
+    return cupTilesFor(cup, selectedClub);
+  }
+  const pair = QF_PAIRS.find(([h, a]) => h === selectedClub || a === selectedClub);
+  const opp = pair[0] === selectedClub ? pair[1] : pair[0];
+  const idx = QF_PAIRS.indexOf(pair);
+  const sibling = QF_PAIRS[idx % 2 === 0 ? idx + 1 : idx - 1];
+  return [
+    { top: 'QUARTER-FINAL', sub: `vs ${TEAMS[opp].name}` },
+    { top: 'SEMI-FINAL', sub: `${TEAMS[sibling[0]].id} v ${TEAMS[sibling[1]].id} WINNER` },
+    { top: 'THE FINAL', sub: 'THE ROOFTOP · LAST LIGHT' },
+  ];
+}
+
+// the full-time screen's primary action, by where the run stands
+function fulltimePrimary() {
+  if (demoMode || !cup || !fixture) return { id: 'again', label: 'PLAY AGAIN' };
+  if (pendingReplay) return { id: 'again', label: 'REPLAY THE TIE' };
+  if (cup.playerWon) return { id: 'again', label: 'NEW CUP RUN' };
+  if (cup.playerOut) return { id: 'again', label: 'NEW CUP — TRY AGAIN' };
+  return { id: 'next', label: `NEXT — ${ROUND_NAMES[cup.round]}` };
+}
+
 function toMenu() {
   screen = 'menu';
   match = null;
+  cup = null;
+  fixture = null;
   tableau = makeTableau(baseSeed, WIND_KEYS[windIdx]);
   audio.setCrowd(0.03);
 }
 
 const input = new Input(canvas, ui, (id) => {
   audio.unlock();
-  if (id === 'play') screen = 'lineup';
-  else if (id === 'demo') startMatch(true);
+  if (id.startsWith('club-')) {
+    selectedClub = Number(id.slice('club-'.length)) || 0;
+  }
+  else if (id === 'play') startCupRun();
+  else if (id === 'demo') { cup = null; fixture = null; startMatch(true); }
   else if (id === 'howto') screen = 'howto';
   else if (id === 'close-howto') screen = 'menu';
   else if (id === 'back') screen = 'menu';
   else if (id === 'wind') {
     windIdx = (windIdx + 1) % WIND_KEYS.length;
     tableau = makeTableau(baseSeed, WIND_KEYS[windIdx]);
-  } else if (id === 'kickoff') startMatch(false);
-  else if (id === 'again') startMatch(false);
+  } else if (id === 'kickoff') startFixtureMatch();
+  else if (id === 'next') { if (cup) dealFixture(); }
+  else if (id === 'again') {
+    if (demoMode) startMatch(true);
+    else if (cup && pendingReplay) startFixtureMatch();
+    else if (cup && (cup.playerWon || cup.playerOut)) startCupRun();
+    else if (cup) dealFixture();
+    else startMatch(false);
+  }
   else if (id === 'menu') toMenu();
   else if (id.startsWith('tactic-') && match && match.pendingDecision) {
     match.applyTactic(match.pendingDecision.team, id.slice('tactic-'.length));
@@ -109,7 +198,23 @@ function stepMatch(dtReal) {
   }
   if (match.phase === 'fulltime' && screen === 'match') {
     fulltimeT += dtReal;
-    if (fulltimeT > 1.4) screen = 'fulltime';
+    if (fulltimeT > 1.4) {
+      screen = 'fulltime';
+      // the whistle writes the tie into the cup's book, once: a win
+      // or a loss is recorded with the rest of the round played out
+      // by the engine; a draw is not recorded at all — the tie is
+      // replayed, and the ledger's button says so
+      if (cup && fixture && !demoMode && recordedKey !== fixtureKey()) {
+        const sc = match.score;
+        if (sc[0] !== sc[1]) {
+          recordedKey = fixtureKey();
+          cup.recordPlayer(sc);
+          match.cupTiles = liveCupTiles();
+        } else {
+          pendingReplay = true;
+        }
+      }
+    }
     if (demoMode && fulltimeT > 5) toMenu();
   }
 }
@@ -124,19 +229,27 @@ function frame(now) {
   input.inMatch = screen === 'match' && !!match && match.humanTeam >= 0;
 
   ui.begin();
-  if (screen === 'menu' || screen === 'howto' || screen === 'lineup') {
+  if (screen === 'menu' || screen === 'howto') {
     drawScene(ctx, tableau, crowd, time);
-    const view = { match: tableau, windLabel: WIND_BANDS[WIND_KEYS[windIdx]].label, time };
-    if (screen === 'menu') drawMenu(ctx, ui, view);
-    if (screen === 'lineup') drawLineup(ctx, ui, view);
-    if (screen === 'howto') { drawMenu(ctx, ui, view); drawHowTo(ctx, ui, view); }
+    const view = { match: tableau, windLabel: WIND_BANDS[WIND_KEYS[windIdx]].label, time, selectedClub, cupTiles: menuCupTiles() };
+    drawMenu(ctx, ui, view);
+    if (screen === 'howto') drawHowTo(ctx, ui, view);
+  } else if (screen === 'lineup') {
+    drawScene(ctx, tableau, crowd, time);
+    drawLineup(ctx, ui, {
+      squads: lineupSquads ?? makeSquads(0, 1),
+      homeClub: fixture?.home ?? 0, awayClub: fixture?.away ?? 1,
+      roundLabel: fixture ? ROUND_NAMES[fixture.round] : 'ROOFTOP FINAL',
+      playerClub: selectedClub,
+      windLabel: WIND_BANDS[WIND_KEYS[windIdx]].label,
+    });
   } else if (match) {
     if (screen === 'fulltime') {
       // v1.14: the full-time frame draws its own backdrop and frames
       // the pitch in a broadcast window beside the ledger — the scene
       // it frames is the decider's frozen moment when one is staged,
       // else the match itself at the whistle
-      drawFulltime(ctx, ui, match, { scene: sceneMatch ?? match, crowd, time });
+      drawFulltime(ctx, ui, match, { scene: sceneMatch ?? match, crowd, time, ...fulltimePrimary() });
     } else {
       drawScene(ctx, match, crowd, time);
       drawMatchHUD(ctx, ui, { match, charge: input.chargeFraction(), rosterOpen, carryCard: stagedCard });
@@ -159,39 +272,28 @@ function stageShot() {
   if (kind === 'cover') {
     screen = 'menu';
   } else if (kind === 'buildup') {
-    // the main match frame is staged in the dying light: the climax itself
-    // — a shot in flight inside the Dockside box, Voss exploding, the LIGHT
-    // LEFT bar nearly gone in the same frame. If no struck ball can be
-    // found, the older quarries stand as the fallback chain, untouched.
-    // (A denser crowd was hunted for this frame once — six men within
-    // twenty units — and the only such moment in three hundred matches
-    // cost the dive, the depth and the scoreline, so it was refused.)
-    // (v1.10: the climax is first hunted in the photo-finish match
-    // itself — the decider's own flight — and the old chain stands
-    // behind it, untouched, for any scan that comes back empty.)
-    const m = huntSameMatchClimax()
+    // v1.16: the dossier's FIRST frame is the match itself with the
+    // new system lit — a harbour-bend strike in flight, the golden
+    // triangle that bought it still drawn on the pitch, inside the
+    // photo-finish match the other frames tell. Behind it stands the
+    // quarry chain the frame has always used, untouched.
+    const m = huntTriangleClimax()
+      || huntSameMatchClimax()
       || huntClimax(78, 48) || huntClimax(74, 48)
       || huntAttack(80, 86, 80) || huntAttack(78, 84, 60) || huntAttack(72, 80, 40)
       || huntBuildup(78, 66, 4) || huntBuildup(78, 60, 3) || huntBuildup(50, 66, 3) || huntBuildup(0, 74, 3);
     found = !!m;
     if (m) { match = m; screen = 'match'; demoMode = true; stagedCard = m.ball.lastTouch; }
-    // v1.11 staging hygiene: the hunts replay the match without ever
-    // updating the crowd, so the pitch paper from the match's LAST
-    // goal hangs frozen at its spawn positions. In this frame that
-    // goal is an hour old — paper cannot still be in the air — so the
-    // frozen instant is cleared of it. (The goal and full-time frames
-    // keep theirs: there the last eruption is the moment itself.)
+    // staging hygiene: the hunts never update the crowd, so the pitch
+    // paper from the match's last goal would hang frozen at its spawn
+    // positions — an hour old in this frame, so it is cleared. (The
+    // goal and full-time frames keep theirs: there the last eruption
+    // is the moment itself.)
     crowd.confettiPitch = [];
   } else if (kind === 'goal') {
-    // the goal frame is a Gold goal from the photo-finish match itself,
-    // so frames three and four tell one story: first its 81' goal (the
-    // same Mercer hat-trick, caught while a little more light remains),
-    // behind it the 88' decider, then a Mercer goal, then any Gold goal,
-    // then the old hunt
-    // (v1.10: the photo-finish is Gold's again — the hunt above finds
-    // the 82' decider of a 2–1 comeback, and the first quarry below is
-    // that very goal: Mercer, No.9, inside its 78'–84' window, caught
-    // at LIGHT LEFT 08:19 with the pack the mandate gathers)
+    // the goal frame is a Gold goal from the photo-finish match
+    // itself: its earlier decider in the 78'–84' window first, then
+    // the decider, then a Mercer goal, then any Gold goal
     const gm = huntEarlierDecider() || huntDecider() || huntGoldGoal(9, 48) || huntGoldGoal(null, 24);
     found = !!gm;
     if (gm) { match = gm; screen = 'match'; demoMode = true; }
@@ -218,26 +320,19 @@ function stageShot() {
       demoMode = true;
     }
   } else if (kind === 'tactics') {
-    // v1.13: the third frame is the dugout at half time in the
-    // photo-finish match itself — the same game frames two and four
-    // tell. The replay stops on the halftime whistle; the state is a
-    // real first half (real score, real stats, real legs), presented
-    // as Gold's choice, which in this game it is. If the whistle
-    // moment cannot be found, the frame falls back to the modal's
-    // match, unstaged — found=false says so honestly.
+    // the third frame is the dugout at half time in the photo-finish
+    // match itself. A demo crosses half time inside a single update,
+    // so the whistle is never observable from outside: the replay
+    // stops a breath before it — first-half clock at 44.9, play live —
+    // and presents that exact state as the half-time state it is a
+    // tenth of a second from becoming. Nothing is projected forward;
+    // if the moment cannot be found, found=false says so honestly.
     const pf = findPhotoFinish();
     let m = null;
     if (pf) {
       m = new Match({ seed: pf.s * 13 + 3, windBand: 'breezy', humanTeam: -1, audio: null });
       m.fxGoal = (end) => crowd.erupt(end ? 1150 : 130);
       const dt = 1 / 30;
-      // a demo match crosses half time inside a single update (both
-      // managers pick and the second half kicks off in the same call),
-      // so the whistle is never observable from outside. The replay
-      // therefore stops a breath before it — first-half clock at 44.9
-      // with play live — and the frame presents that exact state as
-      // the half-time state it is a tenth of a second from becoming:
-      // same score, same stats, same legs, nothing projected forward.
       for (let t = 0; t < 140; t += dt) {
         m.update(dt);
         crowd.update(dt, t);
@@ -256,21 +351,30 @@ function stageShot() {
       demoMode = true;
     }
   } else if (kind === 'fulltime') {
-    // the last frame is a photo-finish: a match hunted for a late decider,
-    // its cream ledger carrying the drama in one line. v1.13: the scene
-    // beside the ledger is that match's own decider, frozen in its
-    // celebration — the goal frame folded into the ledger frame, the
-    // way the reference final keeps its winner on the pitch beside the
-    // honours. The ferry rides at her mooring in that minute; the
-    // ledger records her sailing at the whistle.
+    // the last frame is a photo-finish: a match hunted for a late
+    // decider, its cream ledger carrying the drama in one line; the
+    // scene beside the ledger is that match's own decider, frozen in
+    // its celebration. v1.16: the ledger's ladder is the cup run that
+    // truly leads to this final — an engine-played bracket hunted
+    // until Kestrel and Dockside meet in it (stageCup); if no such
+    // bracket is found the ladder is not printed, rather than invented.
     let m = huntPhotoFinish();
     if (!m) {
       m = new Match({ seed: baseSeed * 13 + 3, windBand: 'breezy', humanTeam: -1, audio: null });
       m.fxGoal = (end) => crowd.erupt(end ? 1150 : 130);
       simulate(m, 200);
     }
+    const staged = stageCup(baseSeed);
+    if (staged) {
+      m.cupTiles = cupTilesFor(staged, 0, {
+        top: 'THE FINAL', sub: `${TEAMS[m.clubs[0]].id} ${m.score[0]}—${m.score[1]} ${TEAMS[m.clubs[1]].id}`, star: true,
+      });
+    }
     match = m;
-    sceneMatch = huntEarlierDecider();
+    // the frozen scene is the decider's own celebration: the earlier
+    // decider when the match holds one in its window, else the last
+    // goal itself, replayed to its celebration step
+    sceneMatch = huntEarlierDecider() || huntDecider();
     screen = 'fulltime';
   }
   frozen = true;
@@ -285,6 +389,9 @@ window.__game = {
   get screen() { return screen; },
   get match() { return match; },
   get tableau() { return tableau; },
+  get cup() { return cup; },
+  get fixture() { return fixture; },
+  get selectedClub() { return selectedClub; },
 };
 
 if (params.get('test') === '1') runSelftest();

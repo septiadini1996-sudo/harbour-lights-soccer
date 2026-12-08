@@ -1,15 +1,18 @@
 // selftest.js — the in-page selftest the whole build is verified by:
-// nineteen checks, from the keeper's hands to the dying light.
+// twenty-three checks, from the keeper's hands to the dying light —
+// v1.16 adds the golden triangle, the harbour bend and the cup.
 
 import { Match } from './match.js';
 import { Crowd } from './crowd.js';
 import { Ball } from './ball.js';
 import { Player } from './players.js';
 import { HarbourWind } from '../engine/wind.js';
-import { TACTICS } from '../engine/config.js';
+import { TACTICS, TEAMS } from '../engine/config.js';
 import { drawScene } from '../art/scene.js';
 import { project } from '../art/project.js';
 import { simulate } from './simulate.js';
+import { strikePass } from './ai.js';
+import { Cup } from './cup.js';
 
 export function runSelftest() {
   const checks = [];
@@ -171,6 +174,81 @@ export function runSelftest() {
   const lumLocal = meanLum(imgLate, Math.round(pp.x) - 14, Math.round(pp.y) + 96, Math.round(pp.x) + 14, Math.round(pp.y) + 134);
   add('a player still stands out of the dark', lumMan > lumLocal * 1.35,
     `man ${lumMan.toFixed(1)} vs the turf beside him ${lumLocal.toFixed(1)}`);
+
+  // the golden triangle (v1.16): a scripted chain on a cleared stage —
+  // Dockside parked in the far corner on spent legs, Gold's spare men
+  // wide — MID to FWD to DF to MID, three passes from three different
+  // men, struck by hand and stepped until each lands. The third
+  // landing must light the triangle. On the v1.15 code this check
+  // cannot pass: the state it reads does not exist there.
+  {
+    const tm = new Match({ seed: 11, windBand: 'calm', humanTeam: -1, audio: null });
+    const G = tm.squads[0], D = tm.squads[1];
+    for (const p of D) { if (!p.isKeeper) { p.x = 4; p.y = 4; p.stamina = 5; } }
+    G[1].x = 30; G[1].y = 6; G[2].x = 30; G[2].y = 62;
+    const mid = G[3], fwd = G[4], df = G[2];
+    mid.x = 46; mid.y = 34; fwd.x = 58; fwd.y = 28;
+    tm.ball.owner = mid; tm.ball.lastTouch = mid;
+    const stepUntilOwner = (p) => {
+      for (let i = 0; i < 240; i++) {
+        tm.update(1 / 30);
+        if (tm.ball.owner === p) return true;
+        if (tm.phase !== 'play') return false;
+      }
+      return false;
+    };
+    strikePass(tm, mid, fwd, false);
+    const got1 = stepUntilOwner(fwd);
+    if (got1) strikePass(tm, fwd, df, false);
+    const got2 = got1 && stepUntilOwner(df);
+    if (got2) strikePass(tm, df, mid, false);
+    const got3 = got2 && stepUntilOwner(mid);
+    add('three chained passes light the golden triangle',
+      !!got3 && tm.tri[0].litCount >= 1 && (tm.tri[0].lit > 0 || tm.tri[0].verts),
+      `landed=${[got1, got2, got3].filter(Boolean).length}/3 lit=${tm.tri[0].litCount} chain=${tm.tri[0].chain}`);
+  }
+
+  // the harbour bend, isolated: the same strike in the same gusty
+  // crosswind, once plain and once as a bend — the bend must curve
+  // away measurably harder (the wind's own numbers, multiplied)
+  {
+    const bendFlight = (kind) => {
+      const wind = new HarbourWind('gusty', 5);
+      wind.angle = Math.PI / 2; wind.strength = 8;
+      const b = new Ball();
+      b.x = 30; b.y = 34;
+      b.strike(88, 34, 80, 1.2, kind, null);
+      for (let i = 0; i < 900; i++) {
+        b.update(1 / 120, wind);
+        if (i > 3 && b.z === 0) return b.y;
+      }
+      return b.y;
+    };
+    const devPlain = Math.abs(bendFlight('shot') - 34);
+    const devBend = Math.abs(bendFlight('bend') - 34);
+    add('a harbour bend strike curves away from a plain shot',
+      devBend > devPlain * 1.6 && devBend > 2.5,
+      `plain ${devPlain.toFixed(1)} vs bend ${devBend.toFixed(1)} units of curve`);
+  }
+
+  // the cup (v1.16): the whole bracket played by the engine resolves
+  // to one champion who actually won the final, and a picked club
+  // finds its own quarter-final in the bracket
+  {
+    const cup = new Cup(7, 0);
+    cup.simulateAll();
+    const all = [...cup.results.QF, ...cup.results.SF, ...cup.results.F];
+    const winnersOk = all.every((r) => r.winner === r.home || r.winner === r.away);
+    const fin = cup.results.F[0];
+    add('the cup bracket resolves to one champion',
+      cup.results.QF.length === 4 && cup.results.SF.length === 2 && cup.results.F.length === 1
+        && winnersOk && !!fin && cup.champion === fin.winner,
+      `QF ${cup.results.QF.length} · SF ${cup.results.SF.length} · F ${cup.results.F.length} · champion ${TEAMS[cup.champion]?.id ?? 'none'}`);
+    const fx = new Cup(3, 5).playerFixture();
+    add('a picked club finds its quarter-final',
+      !!fx && fx.round === 'QF' && (fx.home === 5 || fx.away === 5),
+      fx ? `${TEAMS[fx.home].id} v ${TEAMS[fx.away].id}` : 'no fixture');
+  }
 
   const pass = checks.every((c) => c.pass);
   window.__testResult = { pass, checks };

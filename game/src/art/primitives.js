@@ -18,7 +18,7 @@ export function paper(ctx, x, y, w, h, r = 12) {
 
 export function text(ctx, str, x, y, opt = {}) {
   ctx.fillStyle = opt.color ?? INK.brownInk;
-  ctx.font = `${opt.weight ?? 400} ${opt.size ?? 15}px ${opt.font ?? 'Georgia, serif'}`;
+  ctx.font = `${opt.style ? `${opt.style} ` : ''}${opt.weight ?? 400} ${opt.size ?? 15}px ${opt.font ?? 'Georgia, serif'}`;
   ctx.textAlign = opt.align ?? 'left';
   ctx.fillText(str, x, y);
 }

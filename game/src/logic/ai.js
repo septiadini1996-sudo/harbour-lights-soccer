@@ -4,7 +4,7 @@
 
 import {
   GOAL_Y, PITCH_W, PITCH_H, PASS_SPEED, THROUGH_SPEED, SHOT_PEAK_Z, LOB_PEAK_Z,
-  LOB_SPEED, KEEPER_REACTION, KEEPER_REACH_Z, TACKLE_RANGE, clamp, dist,
+  LOB_SPEED, KEEPER_REACTION, KEEPER_REACH_Z, TACKLE_RANGE, BEND_AFTERGLOW, clamp, dist,
 } from '../engine/config.js';
 
 function goalXOf(team) { return team === 0 ? PITCH_W : 0; }        // the goal a team attacks
@@ -80,8 +80,20 @@ export function strikeShot(match, shooter, power, lob) {
   const farSide = keeper.y <= GOAL_Y ? GOAL_Y + 5.2 : GOAL_Y - 5.2;
   const aimY = farSide + (match.rng() - 0.5) * 3.2;
   const speed = lob ? LOB_SPEED : 70 + (95 - 70) * clamp(power, 0, 1);
+  // the harbour bend: while his side's golden triangle burns, a struck
+  // shot — never a lob, the lob is already the high answer — rides the
+  // wind harder (ball.js applies the multiplier), and the triangle is
+  // spent in the striking: its points stay on the pitch for the
+  // afterglow, so the frame can show what bent the ball
+  const tri = match.tri ? match.tri[shooter.team] : null;
+  const bend = !lob && !!tri && tri.lit > 0;
   ball.intended = null;
-  ball.strike(gx, aimY, speed, lob ? LOB_PEAK_Z : SHOT_PEAK_Z, lob ? 'lob' : 'shot', shooter);
+  ball.strike(gx, aimY, speed, lob ? LOB_PEAK_Z : SHOT_PEAK_Z, lob ? 'lob' : bend ? 'bend' : 'shot', shooter);
+  if (bend) {
+    tri.lit = 0;
+    tri.afterglow = BEND_AFTERGLOW;
+    match.bendShots = (match.bendShots ?? 0) + 1;
+  }
   match.stats[shooter.team].shots++;
   match.audio?.kick(lob ? 0.5 : 0.9);
 }

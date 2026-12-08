@@ -1,7 +1,7 @@
 // blueprint.js — the dugout at half time: the playbook board and the
 // tactic card that stops play.
 
-import { INK, TACTICS, TEAMS } from '../engine/config.js';
+import { INK, TACTICS } from '../engine/config.js';
 import { paper, text } from '../art/primitives.js';
 
 // drawTacticCard — play stops; a real choice with real numbers is on the table
@@ -13,9 +13,11 @@ export function drawTacticCard(ctx, ui, match) {
   paper(ctx, 300, 218, 680, 372, 14);
   text(ctx, d.reason, 640, 264, { size: 27, weight: 700, align: 'center' });
   const s = match.score;
-  text(ctx, `KESTREL GOLD ${s[0]} — ${s[1]} DOCKSIDE RED · LIGHT LEFT ${match.lightLeft().text}`, 640, 292, { size: 14.5, weight: 700, align: 'center', color: INK.tealDeep });
+  text(ctx, `${match.clubName(0)} ${s[0]} — ${s[1]} ${match.clubName(1)} · LIGHT LEFT ${match.lightLeft().text}`, 640, 292, { size: 14.5, weight: 700, align: 'center', color: INK.tealDeep });
   if (d.reason === 'HALF TIME') {
-    text(ctx, 'VOSS IS STILL WAITING. LOB HER, OR BEAT HER CLEAN.', 640, 326, { size: 16, weight: 700, align: 'center', color: INK.danger });
+    const gk = match.squads[1 - d.team][0];
+    const gkSn = (gk.name.split(' ').pop() ?? gk.name).toUpperCase();
+    text(ctx, gk.voss ? 'VOSS IS STILL WAITING. LOB HER, OR BEAT HER CLEAN.' : `${gkSn} IS STILL WAITING. LOB, OR BEAT THEM CLEAN.`, 640, 326, { size: 16, weight: 700, align: 'center', color: INK.danger });
   } else {
     const spent = match.squads[d.team].reduce((a, b) => (a.stamina < b.stamina ? a : b));
     text(ctx, `No.${spent.no} ${spent.name} IS RUNNING ON FUMES. CHOOSE HOW THE SIDE SPENDS WHAT IS LEFT.`, 640, 326, { size: 13.5, weight: 700, align: 'center', color: INK.danger });
@@ -62,8 +64,10 @@ export function drawBlueprint(ctx, ui, match) {
   for (let gy = 40; gy < 800; gy += 40) { ctx.beginPath(); ctx.moveTo(0, gy); ctx.lineTo(1280, gy); ctx.stroke(); }
   // the header: what this room is, and where the match stands
   text(ctx, 'TACTICAL DUGOUT · PLAYBOOK BLUEPRINT', 48, 40, { size: 12.5, weight: 700, color: INK.gold });
-  text(ctx, 'KESTREL GOLD vs DOCKSIDE RED — HALF TIME', 48, 74, { size: 26, weight: 700, color: INK.cream });
-  text(ctx, 'VOSS IS STILL WAITING. LOB HER, OR BEAT HER CLEAN.', 48, 100, { size: 13, weight: 700, color: '#e2603f' });
+  text(ctx, `${match.clubName(0)} vs ${match.clubName(1)} — HALF TIME`, 48, 74, { size: 26, weight: 700, color: INK.cream });
+  const awayGk = match.squads[1][0];
+  const awayGkSn = (awayGk.name.split(' ').pop() ?? awayGk.name).toUpperCase();
+  text(ctx, awayGk.voss ? 'VOSS IS STILL WAITING. LOB HER, OR BEAT HER CLEAN.' : `${awayGkSn} IS STILL WAITING. LOB, OR BEAT THEM CLEAN.`, 48, 100, { size: 13, weight: 700, color: '#e2603f' });
   const s = match.score;
   text(ctx, `${s[0]} — ${s[1]}`, 1232, 58, { size: 30, weight: 700, align: 'right', color: INK.cream });
   text(ctx, `LIGHT LEFT ${match.lightLeft().text}`, 1232, 84, { size: 13, weight: 700, align: 'right', color: INK.gold });
@@ -101,23 +105,27 @@ export function drawBlueprint(ctx, ui, match) {
     ctx.lineTo(q.x - 10 * Math.cos(ang + 0.42), q.y - 10 * Math.sin(ang + 0.42));
     ctx.closePath(); ctx.fill();
   };
-  lane([26, 17], [46, 34], -18);
-  lane([26, 51], [46, 34], 18);
-  lane([46, 34], [63, 34], -10);
-  lane([63, 34], [97, 30], -34);
+  const home5 = match.squads[0], awayGkP = match.squads[1][0];
+  const homeOf = (p) => [p.homeX, p.homeY];
+  lane(homeOf(home5[1]), homeOf(home5[3]), -18);
+  lane(homeOf(home5[2]), homeOf(home5[3]), 18);
+  lane(homeOf(home5[3]), homeOf(home5[4]), -10);
+  lane(homeOf(home5[4]), [awayGkP.homeX - 2, 30], -34);
   for (let t = 0; t < 2; t++) {
-    for (const sq of TEAMS[t].squad) {
-      const p = node(...sq.home);
-      ctx.fillStyle = t === 0 ? INK.gold : TEAMS[1].shirt;
+    const club = match.club(t);
+    for (const sq of match.squads[t]) {
+      const p = node(sq.homeX, sq.homeY);
+      ctx.fillStyle = sq.isKeeper ? club.keeperShirt : club.shirt;
       ctx.beginPath(); ctx.arc(p.x, p.y, 15, 0, Math.PI * 2); ctx.fill();
       ctx.strokeStyle = INK.cream; ctx.lineWidth = 1.6; ctx.stroke();
-      text(ctx, `${sq.no}`, p.x, p.y + 6, { size: 14, weight: 700, align: 'center', color: t === 0 ? INK.tealDeep : INK.cream });
-      if ((t === 0 && (sq.no === 9 || sq.no === 8)) || (t === 1 && sq.no === 1)) {
+      text(ctx, `${sq.no}`, p.x, p.y + 6, { size: 14, weight: 700, align: 'center', color: sq.isKeeper ? INK.cream : club.ink });
+      if ((t === 0 && (sq.role === 'MID' || sq.role === 'FWD')) || (t === 1 && sq.role === 'GK')) {
         text(ctx, sq.name.split(' ').pop(), p.x, p.y + 32, { size: 10.5, weight: 700, align: 'center', color: INK.cream });
       }
     }
   }
-  text(ctx, 'THE PLAN — TRIANGLES THROUGH TANNEN · MERCER RUNS THE LAST LANE · THE LOB FINISHES OVER VOSS', PX + 4, PY + PH + 30, { size: 12.5, weight: 700, color: INK.cream });
+  const sn = (p) => (p.name.split(' ').pop() ?? p.name).toUpperCase();
+  text(ctx, `THE PLAN — TRIANGLES THROUGH ${sn(home5[3])} · ${sn(home5[4])} RUNS THE LAST LANE · THE LOB FINISHES OVER ${sn(awayGkP)}`, PX + 4, PY + PH + 30, { size: 12.5, weight: 700, color: INK.cream });
   const halfGoals = match.goals.map((g) => `${g.minute}' ${(g.name.split(' ').pop() ?? g.name).toUpperCase()}`).join('  ·  ');
   text(ctx, halfGoals ? `FIRST-HALF GOALS — ${halfGoals}` : 'FIRST-HALF GOALS — NONE; THE KEEPERS OWNED IT', PX + 4, PY + PH + 56, { size: 12.5, weight: 700, color: INK.gold });
   // the right rail: telemetry, shape, mentality, legs
@@ -139,10 +147,10 @@ export function drawBlueprint(ctx, ui, match) {
   ctx.beginPath(); ctx.moveTo(RX, 278); ctx.lineTo(1244, 278); ctx.stroke();
   text(ctx, 'OUR SHAPE — 1-2-1-1', RX, 304, { size: 13, weight: 700, color: INK.gold });
   const shapeLines = [
-    '1 · BRAM HALE — GOAL',
-    '2 · OSKAR LIND · PIET VANN — THE BACK',
-    '1 · ELIAS TANNEN — THE MIDDLE',
-    '1 · KIAN MERCER — THE FRONT',
+    `1 · ${home5[0].name} — GOAL`,
+    `2 · ${home5[1].name} · ${home5[2].name} — THE BACK`,
+    `1 · ${home5[3].name} — THE MIDDLE`,
+    `1 · ${home5[4].name} — THE FRONT`,
   ];
   shapeLines.forEach((ln, i) => text(ctx, ln, RX, 328 + i * 20, { size: 12.5, color: INK.cream }));
   text(ctx, 'TEAM MENTALITY — THE HALF-TIME CARDS', RX, 424, { size: 13, weight: 700, color: INK.gold });
@@ -164,7 +172,7 @@ export function drawBlueprint(ctx, ui, match) {
     if (d) ui.buttons.push({ id: `tactic-${id}`, x: RX, y, w: 420, h: 50 });
   });
   text(ctx, 'THE FIVE — LEGS LEFT (NO BENCH ON A ROOFTOP)', RX, 630, { size: 12, weight: 700, color: INK.gold });
-  match.squads[0].forEach((p, i) => {
+  match.squads[match.humanTeam >= 0 ? match.humanTeam : 0].forEach((p, i) => {
     const y = 652 + i * 16;
     text(ctx, `No.${p.no} ${(p.name.split(' ').pop() ?? p.name).toUpperCase()}`, RX, y, { size: 11, color: INK.cream });
     ctx.fillStyle = 'rgba(246,240,226,0.25)';
@@ -179,20 +187,3 @@ export function drawBlueprint(ctx, ui, match) {
   text(ctx, 'THE OTHER MANAGER HAS ALREADY CHOSEN', 640, 768, { size: 10, weight: 700, align: 'center', color: INK.tealDeep });
 }
 
-// drawFulltime — the ledger: who scored, what the numbers say, what Voss
-// did. v1.12: the frame split the way the reference final splits it.
-// v1.13: the rating and the story ladder joined the ledger, and the
-// decider's frozen moment took the scene beside it. v1.14 (Cio's
-// order, 8 Dec 08:45 — "Buat seperti ini" over the reference's
-// full-time frame itself): the ledger grows to the reference's
-// measure — an eyebrow, the champion's name at display size, the
-// rating, a score line carrying both clubs' shields, the scorers,
-// the night's numbers as a 2x2 grid of tiles, the ladder with its
-// rungs ticked and the decider's rung starred, and the two big
-// buttons inside the ledger — and the scene at the right becomes a
-// broadcast WINDOW holding the whole pitch: every line, all four
-// light cones, the full crowd band, the decider frozen under his
-// banner. A bar along the foot of the frame carries the scorer's
-// card, the wire's last line, and the controls, the way the
-// reference's frame runs its broadcast bar along the bottom. Every
-// number is still read off the match's own tracked stats.
